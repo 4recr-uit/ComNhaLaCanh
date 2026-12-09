@@ -1,0 +1,67 @@
+package com.example.comnhalacanh
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import com.example.comnhalacanh.ui.AppRoot
+import com.example.comnhalacanh.ui.home.MainScreen
+import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
+import org.junit.Rule
+import org.junit.Test
+
+class HomeScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun guestEntryOpensHomeWithoutAuthentication() {
+        compose.setContent { ComNhaLaCanhTheme { AppRoot() } }
+        compose.onNodeWithText("Khám phá trước").performScrollTo().performClick()
+        compose.onNodeWithTag("tab_Home").assertIsSelected()
+        compose.onNodeWithText("Chào bạn!").assertIsDisplayed()
+    }
+
+    @Test fun saveIsSharedAcrossHomeAndNotebook() {
+        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("save_thit-kho-trung"))
+        compose.onNodeWithTag("save_thit-kho-trung").performClick()
+        compose.onNodeWithTag("tab_Notebook").performClick().assertIsSelected()
+        compose.onNodeWithText("Thịt kho trứng").assertIsDisplayed()
+        compose.onNodeWithTag("save_thit-kho-trung").performClick()
+        compose.onNodeWithText("Sổ tay chờ món ngon đầu tiên").assertIsDisplayed()
+    }
+
+    @Test fun discoverySearchAcceptsUnaccentedVietnamese() {
+        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.onNodeWithTag("tab_Discover").performClick()
+        compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
+        compose.onNodeWithText("Đậu hũ sốt cà chua").assertExists()
+        compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist()
+    }
+
+    @Test fun tastesAreOnlyAppliedOnSave() {
+        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("choose_taste"))
+        compose.onNodeWithTag("choose_taste").performClick()
+        compose.onNodeWithText("Ít cay").performClick()
+        compose.onNodeWithText("Hủy").performClick()
+        compose.onNodeWithText("Ít cay").assertDoesNotExist()
+        compose.onNodeWithTag("choose_taste").performClick()
+        compose.onNodeWithText("Ít cay").performClick()
+        compose.onNodeWithText("Lưu khẩu vị").performClick()
+        compose.onNodeWithText("Ít cay").assertExists()
+    }
+
+    @Test fun navigationAndHomeActionRemainReachableAtLargeText() {
+        compose.setContent {
+            val current = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(current.density, 2f)) {
+                ComNhaLaCanhTheme { MainScreen() }
+            }
+        }
+        compose.onNodeWithTag("main_list").performScrollToNode(hasText("Tìm món hôm nay"))
+        compose.onNodeWithText("Tìm món hôm nay").performClick()
+        compose.onNodeWithTag("tab_Discover").assertIsSelected()
+        compose.onNodeWithTag("tab_Profile").performClick().assertIsSelected()
+    }
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
+    <string name="discover_eyebrow">GÓC CẢM HỨNG BẾP NHÀ</string>
+    <string name="discover_filter">Bộ lọc</string>
+    <string name="discover_filter_count">Bộ lọc (%1$d)</string>
+    <string name="discover_filter_intro">Chọn món hợp với thời gian và dự định hôm nay.</string>
+    <string name="discover_category">Loại món</string>
+    <string name="discover_duration">Thời gian nấu</string>
+    <string name="discover_any_time">Không giới hạn</string>
+    <string name="discover_max_minutes">Tối đa %1$d phút</string>
+    <string name="discover_saved_only">Chỉ món đã lưu</string>
+    <string name="discover_sort">Sắp xếp</string>
+    <string name="discover_editorial">Gợi ý của bếp</string>
+    <string name="discover_quickest">Nhanh nhất trước</string>
+    <string name="discover_apply">Xem kết quả (%1$d)</string>
+    <string name="discover_reset_filters">Đặt lại bộ lọc</string>
+    <string name="discover_clear_all">Xóa tìm kiếm và bộ lọc</string>
+    <string name="discover_clear_query">Xóa từ khóa</string>
+    <string name="discover_close_filters">Đóng bộ lọc</string>
+    <string name="discover_remove_filter">Bỏ lọc: %1$s</string>
+    <string name="discover_sample">Công thức mẫu · Tìm cảm hứng cho bữa cơm nhà</string>
+    <string name="discover_empty_hint">Thử bớt điều kiện hoặc tìm một nguyên liệu khác, như tỏi hay cà chua.</string>
+    <plurals name="discover_results">
+        <item quantity="other">%1$d công thức</item>
+    </plurals>
+</resources>

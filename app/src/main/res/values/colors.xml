@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native window colors match the Compose brand theme. -->
+    <color name="background_cream">#FAF4EC</color>
+    <color name="brand_terracotta">#A65A28</color>
+</resources>
