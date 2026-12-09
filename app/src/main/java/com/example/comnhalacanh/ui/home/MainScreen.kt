@@ -1,12 +1,8 @@
 package com.example.comnhalacanh.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,18 +17,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.ui.ai.AiIntroSheet
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
@@ -41,21 +37,16 @@ import com.example.comnhalacanh.ui.notebook.NotebookScreen
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
 
-private enum class MainTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
-    Home(R.string.nav_home, R.drawable.ic_home),
-    Discover(R.string.nav_discover, R.drawable.ic_search),
-    Notebook(R.string.nav_notebook, R.drawable.ic_book),
-    Profile(R.string.nav_profile, R.drawable.ic_person),
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(onSignIn: () -> Unit = {}) {
+    val focus = LocalFocusManager.current
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     // Prototype state survives configuration changes, but is not durable account storage.
     var savedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var tastes by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var tasteEditor by remember { mutableStateOf(false) }
+    var showAi by rememberSaveable { mutableStateOf(false) }
     var selectedRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
     var query by rememberSaveable { mutableStateOf("") }
@@ -70,7 +61,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
-    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && selectedRecipe == null) { tab = MainTab.Home }
+    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipe == null) { tab = MainTab.Home }
 
     fun toggleSaved(recipe: HomeRecipe) {
         savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
@@ -127,32 +118,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         containerColor = BackgroundCream,
         snackbarHost = undoHost,
         bottomBar = {
-            Surface(color = BackgroundCream, shadowElevation = 6.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    MainTab.entries.forEach { item ->
-                        val selected = item == tab
-                        val label = stringResource(item.label)
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 64.dp).clip(MaterialTheme.shapes.medium)
-                                .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.Tab, onClick = { tab = item })
-                                .testTag("tab_" + item.name).padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                Modifier.size(52.dp, 30.dp).background(if (selected) SurfaceBeige else Color.Transparent, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(painterResource(item.icon), null, tint = if (selected) BrandTerracotta else TextSecondary, modifier = Modifier.size(23.dp))
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) BrandTerracotta else TextSecondary, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-            }
+            MainBottomBar(selectedTab = tab, onSelect = { focus.clearFocus(); tab = it }, onOpenAi = { focus.clearFocus(); showAi = true })
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets), contentAlignment = Alignment.TopCenter) {
@@ -283,6 +249,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
             }
         }
     }
+
+    if (showAi) AiIntroSheet(onDismiss = { showAi = false })
 
     if (tasteEditor) {
         var draft by remember { mutableStateOf(tastes.toList()) }

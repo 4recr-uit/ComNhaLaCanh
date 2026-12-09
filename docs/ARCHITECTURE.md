@@ -24,6 +24,8 @@ flowchart TD
 | `ui/auth/AuthScreen.kt` | Chọn màn hình, form state, dialog và Preview |
 | `ui/auth/AuthValidation.kt` | Kiểm tra dữ liệu thuần Kotlin, không gọi network |
 | `ui/home/MainScreen.kt` | Bốn tab, trạng thái lưu chung, ID món đang mở và điều hướng chi tiết bằng Compose state |
+| `ui/home/MainBottomBar.kt` | Bốn tab và nút Bếp AI ở giữa; nhận selected tab và callback từ MainScreen |
+| `ui/ai/AiIntroSheet.kt` | Bảng giới thiệu trợ lý, đóng/quay lại; không gọi dịch vụ AI |
 | `ui/discover/DiscoverScreen.kt` | Danh sách kết quả, tìm kiếm và bottom sheet có bản nháp; callback cập nhật state ở MainScreen |
 | `ui/discover/RecipeSearch.kt` | Chuẩn hóa và tìm nhiều từ, kết hợp loại món/thời gian/đã lưu, sắp xếp ổn định theo thời gian |
 | `ui/components/RecipeRow.kt` | Thẻ món chung cho Trang chủ, Khám phá và Sổ tay |

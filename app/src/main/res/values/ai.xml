@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_ai">Bếp AI</string>
+    <string name="ai_open">Mở trợ lý Bếp AI</string>
+    <string name="ai_close">Đóng Bếp AI</string>
+    <string name="ai_title">Trợ lý bếp nhà</string>
+    <string name="ai_headline">Thêm một chút cảm hứng vào bếp</string>
+    <string name="ai_description">Một góc nhỏ để cùng bạn tìm món ngon từ nguyên liệu sẵn có và khẩu vị của gia đình.</string>
+    <string name="ai_planned">Bếp AI sẽ giúp bạn</string>
+    <string name="ai_ingredients_title">Có gì, nấu nấy</string>
+    <string name="ai_ingredients_body">Gợi ý món từ những nguyên liệu bạn đang có.</string>
+    <string name="ai_taste_title">Tìm món hợp vị</string>
+    <string name="ai_taste_body">Thêm ý tưởng cho bữa cơm dựa trên sở thích của bạn.</string>
+    <string name="ai_cooking_title">Cùng bạn vào bếp</string>
+    <string name="ai_cooking_body">Giải đáp về cách nấu và gợi ý thay thế nguyên liệu.</string>
+    <string name="ai_preview_notice">Đây là bản giới thiệu giao diện. Trợ lý AI chưa được kết nối và chưa tạo câu trả lời.</string>
+    <string name="ai_continue">Quay lại sổ tay nấu ăn</string>
+</resources>
