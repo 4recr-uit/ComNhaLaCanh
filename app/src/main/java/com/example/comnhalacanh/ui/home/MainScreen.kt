@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +37,7 @@ import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
 import com.example.comnhalacanh.ui.discover.RecipeFilters
+import com.example.comnhalacanh.ui.notebook.NotebookScreen
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
 
@@ -61,6 +63,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     var maxMinutes by rememberSaveable { mutableIntStateOf(0) }
     var savedOnly by rememberSaveable { mutableStateOf(false) }
     var quickestFirst by rememberSaveable { mutableStateOf(false) }
+    var notebookQuery by rememberSaveable { mutableStateOf("") }
+    var pendingUndoIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    val snackbar = remember { SnackbarHostState() }
     val homeList = rememberLazyListState()
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
@@ -69,6 +74,40 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
 
     fun toggleSaved(recipe: HomeRecipe) {
         savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
+        // A later explicit action on this recipe takes precedence over an older undo.
+        pendingUndoIds = pendingUndoIds - recipe.id
+    }
+
+    fun removeFromNotebook(recipe: HomeRecipe) {
+        if (recipe.id in savedIds) {
+            savedIds = savedIds - recipe.id
+            pendingUndoIds = (pendingUndoIds + recipe.id).distinct()
+        }
+    }
+
+    val removedRecipe = HomeRecipes.find { it.id == pendingUndoIds.singleOrNull() }
+    val undoMessage = if (removedRecipe != null) stringResource(R.string.notebook_removed, stringResource(removedRecipe.title))
+        else pluralStringResource(R.plurals.notebook_removed_count, pendingUndoIds.size, pendingUndoIds.size)
+    val undoLabel = stringResource(R.string.notebook_undo)
+    LaunchedEffect(pendingUndoIds) {
+        val batch = pendingUndoIds
+        if (batch.isNotEmpty()) {
+            val result = snackbar.showSnackbar(undoMessage, undoLabel, withDismissAction = true, duration = SnackbarDuration.Long)
+            if (pendingUndoIds == batch) {
+                if (result == SnackbarResult.ActionPerformed) savedIds = (savedIds + batch).distinct()
+                pendingUndoIds = emptyList()
+            }
+        }
+    }
+    val undoHost: @Composable () -> Unit = {
+        SnackbarHost(snackbar, modifier = Modifier.imePadding().testTag("notebook_snackbar")) { data ->
+            Snackbar(
+                snackbarData = data, actionOnNewLine = true,
+                containerColor = TextCocoa, contentColor = BackgroundCream,
+                actionColor = BrandHoney, dismissActionContentColor = BackgroundCream,
+                shape = MaterialTheme.shapes.large,
+            )
+        }
     }
 
     if (selectedRecipe != null) {
@@ -78,6 +117,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                 saved = selectedRecipe.id in savedIds,
                 onSave = { toggleSaved(selectedRecipe) },
                 onBack = { selectedRecipeId = null },
+                snackbarHost = undoHost,
             )
         }
         return
@@ -85,6 +125,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
 
     Scaffold(
         containerColor = BackgroundCream,
+        snackbarHost = undoHost,
         bottomBar = {
             Surface(color = BackgroundCream, shadowElevation = 6.dp) {
                 Row(
@@ -136,6 +177,21 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                     },
                     onSave = ::toggleSaved,
                     onOpen = { selectedRecipeId = it.id },
+                )
+            } else if (tab == MainTab.Notebook) {
+                NotebookScreen(
+                    query = notebookQuery, savedIds = savedIds, listState = notebookList,
+                    onQueryChange = { notebookQuery = it },
+                    onRemove = ::removeFromNotebook,
+                    onOpen = { selectedRecipeId = it.id },
+                    onExplore = {
+                        query = ""
+                        category = R.string.discover_all
+                        maxMinutes = 0
+                        savedOnly = false
+                        quickestFirst = false
+                        tab = MainTab.Discover
+                    },
                 )
             } else {
                 LazyColumn(
@@ -202,15 +258,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             }
                         }
                         MainTab.Discover -> Unit
-                        MainTab.Notebook -> {
-                            item { PageTitle(R.string.notebook_title, R.string.notebook_intro) }
-                            if (savedIds.isEmpty()) item {
-                                EmptyPanel(R.string.notebook_empty, R.string.notebook_empty_body, R.string.notebook_action) { tab = MainTab.Discover }
-                            }
-                            items(HomeRecipes.filter { it.id in savedIds }, key = { it.id }) { recipe ->
-                                RecipeRow(recipe, true, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
-                            }
-                        }
+                        MainTab.Notebook -> Unit
                         MainTab.Profile -> {
                             item { PageTitle(R.string.profile_title, R.string.home_guest) }
                             item {
@@ -300,16 +348,6 @@ private fun PageTitle(@StringRes title: Int, @StringRes subtitle: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-    }
-}
-
-@Composable
-private fun EmptyPanel(@StringRes title: Int, @StringRes body: Int, @StringRes action: Int, onAction: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(painterResource(R.drawable.ic_book), null, modifier = Modifier.size(44.dp), tint = BrandTerracotta)
-        Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = TextSecondary)
-        BrandPrimaryButton(stringResource(action), onAction)
     }
 }
 

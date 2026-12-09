@@ -144,7 +144,7 @@ Mẹo nếu có nội dung
 
 ### SCR-06 — Sổ tay
 
-Bản đầu: tiêu đề “Sổ tay của tôi”, nhóm “Đã lưu”, danh sách món và thông báo rỗng “Giữ lại những món bạn muốn nấu” với nút sang Khám phá.
+Đã triển khai UI mẫu ngày 09/12/2026: tiêu đề “Sổ tay của tôi”, số món đã lưu, tìm theo tên/nguyên liệu, danh sách dùng thẻ chung và bỏ lưu kèm Hoàn tác. Tách trạng thái chưa lưu món với không có kết quả tìm kiếm. Tìm kiếm giữ khi đọc chi tiết/quay lại hoặc chuyển tab. Snackbar hỗ trợ chữ lớn và gộp các món vừa bỏ liên tiếp. Dữ liệu vẫn ở Compose state; chưa có bộ sưu tập hoặc persistence.
 
 Khi làm bộ sưu tập ở đợt 4:
 

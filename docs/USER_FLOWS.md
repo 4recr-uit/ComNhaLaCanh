@@ -76,9 +76,13 @@ Bảng lọc giữ bản nháp: Đóng, Back hoặc vuốt xuống bỏ thay đ�
 
 ### Lưu món (SAVE-01)
 
+Sổ tay hiện có (09/12/2026): tìm tên và nguyên liệu trong tập món đã lưu, hỗ trợ không dấu/nhiều từ như Khám phá; truy vấn riêng, không dùng bộ lọc Khám phá. Chưa lưu món hiện lời mời khám phá; không có kết quả tìm kiếm hiện nút xóa truy vấn để xem lại toàn bộ sổ tay. Nút khám phá ở trạng thái chưa lưu mở Khám phá với bộ lọc/từ khóa mặc định.
+
+Bỏ lưu tại Sổ tay cập nhật ngay và mở snackbar có Hoàn tác/Đóng. Các lần bỏ tiếp trước khi thông báo kết thúc gộp thành một nhóm; Hoàn tác khôi phục cả nhóm, giữ thứ tự biên tập và không nhân đôi món. Hết thời gian hoặc Đóng giữ kết quả bỏ lưu. Thông báo dùng thời lượng Long theo Material và điều chỉnh của hệ thống accessibility. Chuyển tab hoặc đọc Chi tiết vẫn có thể Hoàn tác; lưu/bỏ lưu mới trên cùng món ở màn khác được ưu tiên hơn thao tác cũ. Truy vấn và ID chờ Hoàn tác được phục hồi qua saved state (thời gian thông báo bắt đầu lại); không cam kết giữ sau đóng app. Bỏ lưu từ Trang chủ/Khám phá/Chi tiết vẫn là nút toggle trực tiếp, chưa mở thông báo Hoàn tác mới.
+
 - Lưu tạo quan hệ theo ID, bấm lại bỏ lưu; trạng thái đồng nhất ở mọi màn hình.
 - Đề xuất cập nhật UI ngay, hoàn tác nếu ghi thất bại và thông báo rõ.
-- Sau bỏ lưu ở tab Đã lưu có thể hiển thị “Hoàn tác”; phục hồi món và thứ tự theo quy tắc sắp xếp.
+- Hoàn tác ở tab Đã lưu đã có trong bản UI mẫu theo quy tắc trên; khi nối persistence cần giữ cùng hành vi và xử lý lỗi ghi.
 - Công thức đã bị gỡ: giữ thông báo phù hợp hoặc cho bỏ lưu; không làm hỏng toàn bộ danh sách.
 
 ### Khẩu vị (TASTE-01, SUGGEST-01)

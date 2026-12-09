@@ -27,6 +27,7 @@ flowchart TD
 | `ui/discover/DiscoverScreen.kt` | Danh sách kết quả, tìm kiếm và bottom sheet có bản nháp; callback cập nhật state ở MainScreen |
 | `ui/discover/RecipeSearch.kt` | Chuẩn hóa và tìm nhiều từ, kết hợp loại món/thời gian/đã lưu, sắp xếp ổn định theo thời gian |
 | `ui/components/RecipeRow.kt` | Thẻ món chung cho Trang chủ, Khám phá và Sổ tay |
+| `ui/notebook/NotebookScreen.kt` | Tìm trong món đã lưu, tổng số món, danh sách và hai trạng thái rỗng; nhận callback từ MainScreen |
 | `ui/recipe/RecipeDetailScreen.kt` | Nội dung chi tiết cuộn theo section, callback lưu/quay lại và Preview chữ lớn |
 | `ui/recipe/RecipeDetails.kt`, `res/values/recipes.xml` | Khẩu phần, nguyên liệu, lượng, bước nấu và mẹo của bốn món mẫu; dùng cùng ID với HomeData |
 | `ui/components` | Nút, ô nhập, divider và gallery Preview |
@@ -35,6 +36,8 @@ flowchart TD
 | `res/font`, `assets/licenses` | Font cục bộ và giấy phép đóng gói |
 
 State: `AuthRoute` giữ chế độ bằng `rememberSaveable`; form giữ tên/email bằng saved state, password bằng `remember`. `key(mode)` reset form khi đổi màn hình. Dialog hợp lệ là phản hồi mẫu, không phải kết quả từ tầng dữ liệu.
+
+Sổ tay giữ truy vấn và danh sách ID chờ Hoàn tác tại `MainScreen` bằng `rememberSaveable`. `SnackbarHostState` chỉ quản lý thông báo; saved IDs vẫn là nguồn chung cho mọi màn. Bỏ lưu liên tiếp gộp thành một nhóm; Hoàn tác hợp nhất ID không trùng vào trạng thái hiện tại, không ghi đè cả bản sao danh sách cũ. Thao tác lưu/bỏ lưu mới trên cùng ID ở màn khác loại ID đó khỏi nhóm Hoàn tác. Host dùng chung với Chi tiết để thông báo vẫn tiếp cận được khi điều hướng. Chưa có lưu trữ lâu dài.
 
 ## 2. Hướng mở rộng đề xuất
 

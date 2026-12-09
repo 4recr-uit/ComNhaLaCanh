@@ -38,7 +38,10 @@ private enum class DetailSection(val label: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RecipeDetailScreen(recipe: HomeRecipe, saved: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
+fun RecipeDetailScreen(
+    recipe: HomeRecipe, saved: Boolean, onSave: () -> Unit, onBack: () -> Unit,
+    snackbarHost: @Composable () -> Unit = {},
+) {
     val details = SampleRecipeDetails[recipe.id]
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -53,6 +56,7 @@ fun RecipeDetailScreen(recipe: HomeRecipe, saved: Boolean, onSave: () -> Unit, o
     Scaffold(
         modifier = Modifier.testTag("recipe_detail"),
         containerColor = BackgroundCream,
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.detail_title), style = MaterialTheme.typography.titleSmall) },
