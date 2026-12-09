@@ -1,6 +1,6 @@
 # Lộ trình triển khai và quyết định còn mở
 
-> Mốc UI mới: đã bắt đầu M1 bằng Trang chủ, bốn tab và bốn fixture. Một phần thao tác M2/M3 được dựng để thử UI (tìm/lưu/chọn khẩu vị trong state); chưa có persistence, công thức đầy đủ hoặc thuật toán đề xuất. Nguồn ảnh món còn chờ bổ sung vì công cụ Fosta thiếu key.
+> Cập nhật 09/12/2026: M1 có Trang chủ, bốn tab và Chi tiết với bốn công thức mẫu đầy đủ nguyên liệu/cách làm/mẹo. Một phần thao tác M2/M3 được dựng để thử UI (tìm/lưu/chọn khẩu vị trong state); chưa có persistence hoặc thuật toán đề xuất. Ảnh món và chế độ nấu từng bước còn chờ triển khai.
 
 Cập nhật: 06/12/2026. Các giai đoạn theo thứ tự phụ thuộc, chưa ấn định thời gian hoặc người phụ trách.
 
@@ -9,7 +9,7 @@ Cập nhật: 06/12/2026. Các giai đoạn theo thứ tự phụ thuộc, chưa
 | Giai đoạn | Phạm vi | Điều kiện hoàn thành | Trạng thái |
 |---|---|---|---|
 | M0 — Nền tảng UI | Theme, font, component, auth mẫu | Build, validation test, UI test và xem trực quan auth | Đã có bản đầu; kiểm tra thiết bị/accessibility còn cần mở rộng |
-| M1 — Khám phá và đọc | Dữ liệu mẫu chung, thẻ món, Khám phá, Chi tiết | DISC-01 và RECIPE-01 hoạt động, xử lý ảnh thiếu/ID sai | Chưa bắt đầu |
+| M1 — Khám phá và đọc | Dữ liệu mẫu chung, thẻ món, Khám phá, Chi tiết | DISC-01 và RECIPE-01 hoạt động, xử lý ảnh thiếu/ID sai | Đã có luồng đọc bằng dữ liệu mẫu; cần ảnh và mở rộng kiểm tra thiết bị |
 | M2 — Tìm và lưu | Tìm kiếm, bộ lọc, Đã lưu, lưu trữ cục bộ | SEARCH-01, SAVE-01; dữ liệu còn sau restart | Chưa bắt đầu; phụ thuộc M1 |
 | M3 — Khẩu vị | Onboarding tùy chọn, sửa sở thích, gợi ý theo quy tắc | TASTE-01, SUGGEST-01; giải thích đúng, có fallback | Chưa bắt đầu; phụ thuộc nội dung và taxonomy |
 | M4 — Dịch vụ tài khoản | Backend auth, Google/reset, phiên và chính sách dữ liệu | Auth thật được kiểm thử, không còn thông báo mẫu cho luồng đã nối | Chưa chốt nhà cung cấp |
@@ -19,11 +19,11 @@ M4 có thể tiến hành song song M2/M3 sau khi chốt quyền khách và hợ
 
 ## 2. Backlog gần nhất
 
-1. Chốt quyền khám phá khi chưa đăng nhập và điểm vào ứng dụng sau auth mẫu.
-2. Chuẩn bị bộ công thức mẫu nhất quán, gồm các trường hợp nội dung dài/thiếu ảnh.
-3. Dựng `RecipeCard`, metadata, section header và màn hình Khám phá.
-4. Dựng Chi tiết theo ID và hành vi Back giữ ngữ cảnh.
-5. Bổ sung kiểm tra luồng đọc trước khi mở rộng tìm kiếm và lưu trữ.
+1. Chuẩn bị ảnh món có quyền sử dụng cho thẻ và Chi tiết.
+2. Hoàn thiện Khám phá và bộ lọc dựa trên thuộc tính có thật trong fixture.
+3. Triển khai lưu trữ cục bộ cho Sổ tay và khẩu vị.
+4. Thiết kế chế độ nấu từng bước khi mở rộng luồng đọc hiện có.
+5. Mở rộng kiểm tra thiết bị, accessibility và nguồn dữ liệu thật.
 
 ## 3. Sổ quyết định
 

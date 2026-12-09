@@ -1,5 +1,7 @@
 # Kế hoạch kiểm thử và nghiệm thu
 
+> Kiểm chứng 09/12/2026: build debug và test APK thành công; 7 unit test qua; Android Lint có 0 lỗi, 6 cảnh báo (4 về phiên bản dependency và 2 gợi ý plural cho chuỗi tiếng Việt). Runner trực tiếp trên emulator báo `OK (17 tests)`. Bộ `RecipeDetailScreenTest` bổ sung 5 kiểm tra: mở từ Trang chủ/lưu chung Sổ tay; tìm đúng món và Back giữ truy vấn; phục hồi chi tiết/vị trí đọc/trạng thái lưu; chữ 200%; dữ liệu bốn món đầy đủ và số lượng nguyên liệu khớp. Đã xem ảnh đầu trang và phần cách làm trên máy ảo; ảnh cục bộ ở `build/ui-check/recipe-detail.png` và `recipe-steps.png`. Chưa xác nhận TalkBack thủ công, API thấp hoặc lưu dữ liệu sau force-stop.
+
 > Kiểm tra mới: HomeScreenTest gồm đường vào khách, chuyển tab/lưu món, tìm kiếm không dấu, khẩu vị chỉ áp dụng khi Lưu và điều hướng ở font 200%. Bộ này kiểm tra dữ liệu mẫu trong Compose state; không chứng minh persistence hoặc backend. Kết quả bản Trang chủ: build debug, Lint và 7 unit test qua; runner thiết bị báo OK (12 tests), gồm 5 test Trang chủ mới và 7 test cũ. Đã xem ảnh Trang chủ đầu trang và danh sách khi cuộn; log cục bộ: `build/ui-check/home-test-results.txt`.
 
 Cập nhật: 06/12/2026. Đây là kế hoạch cùng bản ghi kiểm chứng trước đó, không phải tuyên bố mọi kiểm tra đều đã chạy trong lần cập nhật tài liệu này.

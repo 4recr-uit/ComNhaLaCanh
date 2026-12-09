@@ -36,7 +36,9 @@ flowchart TD
 
 ## 2. Điều hướng công thức — đề xuất
 
-Bản UI hiện có bốn tab: **Trang chủ**, **Khám phá**, **Sổ tay**, **Cá nhân**. Back từ tab phụ trở về Trang chủ. Khẩu vị mở bằng dialog từ Trang chủ hoặc Cá nhân; xác nhận mới áp dụng, hủy bỏ bản nháp. Món được lưu đồng nhất giữa tab trong trạng thái phiên. Chi tiết công thức đầy đủ vẫn là đề xuất; hiện chỉ có dialog giới thiệu món mẫu.
+Bản UI hiện có bốn tab: **Trang chủ**, **Khám phá**, **Sổ tay**, **Cá nhân**. Back từ tab phụ trở về Trang chủ. Khẩu vị mở bằng dialog từ Trang chủ hoặc Cá nhân; xác nhận mới áp dụng, hủy bỏ bản nháp. Món được lưu đồng nhất giữa tab trong trạng thái phiên.
+
+Cập nhật 09/12/2026: bấm món ở Trang chủ, Khám phá hoặc Sổ tay mở màn Chi tiết, ẩn thanh tab dưới. Back trên thanh trên cùng hoặc Back hệ thống trở lại đúng tab, truy vấn và vị trí cuộn. Nút lưu chỉ cập nhật trạng thái chung, không chuyển tab; bỏ lưu trong chi tiết vẫn cho phép đọc tiếp đến khi Back. Các nút Nguyên liệu/Cách làm/Mẹo hay và CTA “Xem cách làm” cuộn trong cùng trang. ID món đang mở và vị trí đọc dùng saved state; đây không phải lưu trữ lâu dài. Onboarding trong sơ đồ sau vẫn là đề xuất.
 
 ```mermaid
 flowchart LR

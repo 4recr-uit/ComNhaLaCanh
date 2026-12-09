@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_back">Quay lại danh sách món</string>
+    <string name="detail_title">Công thức bếp nhà</string>
+    <string name="detail_sample">CÔNG THỨC MẪU</string>
+    <string name="detail_artwork">Chút cảm hứng từ bếp nhà</string>
+    <string name="detail_no_photo">Ảnh món ăn đang được bổ sung</string>
+    <string name="detail_category">%1$s · Cơm nhà Việt</string>
+    <string name="detail_servings">%1$d người</string>
+    <string name="detail_ingredients">Nguyên liệu</string>
+    <string name="detail_steps">Cách làm</string>
+    <string name="detail_tips">Mẹo hay</string>
+    <string name="detail_prepare">Chuẩn bị cho %1$d người</string>
+    <string name="detail_step_number">Bước %1$d</string>
+    <string name="detail_steps_intro">Chậm một chút, ngon thêm một chút.</string>
+    <string name="detail_view_steps">Xem cách làm</string>
+    <string name="detail_save">Chưa lưu vào sổ tay</string>
+    <string name="detail_saved">Đã lưu công thức</string>
+    <string name="detail_missing">Nội dung công thức đang được bổ sung.</string>
+
+    <string-array name="pork_ingredients">
+        <item>Thịt ba chỉ</item><item>Trứng gà</item><item>Nước dừa</item><item>Hành tím</item><item>Nước mắm</item><item>Đường</item><item>Tiêu</item>
+    </string-array>
+    <string-array name="pork_quantities">
+        <item>500 g</item><item>4 quả</item><item>400 ml</item><item>2 củ</item><item>2 thìa canh</item><item>1 thìa canh</item><item>Vừa đủ</item>
+    </string-array>
+    <string-array name="pork_steps">
+        <item>Cắt thịt thành miếng vừa ăn. Băm hành tím, ướp cùng thịt, nước mắm và một ít tiêu trong khoảng 10 phút.</item>
+        <item>Trong lúc ướp thịt, luộc trứng khoảng 10 phút tính từ khi nước sôi. Ngâm trứng vào nước mát rồi bóc vỏ.</item>
+        <item>Cho đường và một thìa canh nước vào nồi, đun lửa nhỏ đến màu hổ phách. Thêm thịt, đảo nhẹ đến khi săn và áo đều màu.</item>
+        <item>Rót nước dừa vào nồi, thêm nước nếu cần để vừa ngập thịt. Đun sôi rồi hạ lửa, kho liu riu khoảng 20 phút.</item>
+        <item>Thêm trứng, kho tiếp khoảng 10 phút đến khi thịt chín mềm. Nêm lại theo khẩu vị, rắc tiêu và dùng cùng cơm nóng.</item>
+    </string-array>
+    <string-array name="pork_tips">
+        <item>Giữ lửa nhỏ để nước kho trong và thịt mềm. Nếu nước cạn nhanh, thêm một ít nước nóng.</item>
+        <item>Nước dừa đã có vị ngọt tự nhiên; hãy nếm trước khi thêm đường.</item>
+    </string-array>
+    <string-array name="soup_ingredients">
+        <item>Rau ngót</item><item>Tôm tươi</item><item>Hành tím</item><item>Nước</item><item>Dầu ăn</item><item>Nước mắm</item><item>Muối</item>
+    </string-array>
+    <string-array name="soup_quantities">
+        <item>250 g</item><item>150 g</item><item>1 củ</item><item>800 ml</item><item>1 thìa cà phê</item><item>1 thìa cà phê</item><item>Vừa đủ</item>
+    </string-array>
+    <string-array name="soup_steps">
+        <item>Tuốt lá rau ngót, rửa sạch và để ráo. Bóc vỏ tôm, bỏ chỉ lưng rồi băm hoặc cắt nhỏ. Băm hành tím.</item>
+        <item>Làm nóng dầu, phi thơm hành rồi cho tôm vào đảo đến khi chuyển màu hồng.</item>
+        <item>Thêm nước, đun sôi và hớt bọt. Cho rau ngót vào, nấu khoảng 3–5 phút đến khi rau mềm và tôm chín.</item>
+        <item>Nêm nước mắm và muối từng chút một. Tắt bếp, múc ra bát và dùng khi còn ấm.</item>
+    </string-array>
+    <string-array name="soup_tips">
+        <item>Vò nhẹ rau sau khi rửa giúp lá mềm hơn; tránh vò quá nát.</item>
+        <item>Cho rau vào khi nước đang sôi và không nấu quá lâu để giữ màu xanh.</item>
+    </string-array>
+    <string-array name="greens_ingredients">
+        <item>Rau muống</item><item>Tỏi</item><item>Dầu ăn</item><item>Nước tương</item><item>Muối</item>
+    </string-array>
+    <string-array name="greens_quantities">
+        <item>400 g</item><item>5 tép</item><item>1 thìa canh</item><item>1 thìa canh</item><item>Vừa đủ</item>
+    </string-array>
+    <string-array name="greens_steps">
+        <item>Nhặt rau muống, bỏ phần thân già, rửa sạch và cắt khúc vừa ăn. Bóc vỏ tỏi rồi đập dập.</item>
+        <item>Đun một nồi nước sôi, thêm chút muối. Chần rau khoảng 30 giây rồi vớt ra, để ráo.</item>
+        <item>Làm nóng dầu trong chảo, cho tỏi vào đảo đến khi dậy mùi. Thêm rau, xào nhanh trên lửa lớn khoảng 2–3 phút.</item>
+        <item>Nêm nước tương, đảo đều và nếm lại. Tắt bếp khi rau vừa chín, dọn ra đĩa và dùng ngay.</item>
+    </string-array>
+    <string-array name="greens_tips">
+        <item>Để rau thật ráo trước khi xào giúp chảo giữ nhiệt và rau ít ra nước.</item>
+        <item>Chia thành hai mẻ nếu chảo nhỏ để rau chín đều mà vẫn giòn.</item>
+    </string-array>
+    <string-array name="tofu_ingredients">
+        <item>Đậu hũ chiên</item><item>Cà chua</item><item>Hành tím</item><item>Hành lá</item><item>Dầu ăn</item><item>Nước tương</item><item>Nước</item><item>Muối, đường</item>
+    </string-array>
+    <string-array name="tofu_quantities">
+        <item>3 miếng</item><item>3 quả</item><item>1 củ</item><item>2 nhánh</item><item>1 thìa canh</item><item>1 thìa canh</item><item>100 ml</item><item>Vừa đủ</item>
+    </string-array>
+    <string-array name="tofu_steps">
+        <item>Cắt đậu hũ chiên thành miếng vừa ăn. Rửa cà chua, cắt hạt lựu; băm hành tím và thái nhỏ hành lá.</item>
+        <item>Phi thơm hành tím với dầu. Cho cà chua vào, thêm chút muối rồi đảo khoảng 5 phút để cà chua mềm.</item>
+        <item>Thêm nước và nước tương, khuấy đều. Cho đậu hũ vào, hạ lửa và đun khoảng 7 phút để thấm sốt.</item>
+        <item>Nêm lại với một ít đường nếu sốt có vị quá chua. Rắc hành lá, đảo nhẹ rồi tắt bếp.</item>
+    </string-array>
+    <string-array name="tofu_tips">
+        <item>Dùng cà chua chín đỏ để sốt có màu đẹp và vị ngọt dịu.</item>
+        <item>Lắc nhẹ chảo thay vì đảo mạnh để giữ miếng đậu nguyên vẹn.</item>
+    </string-array>
+</resources>

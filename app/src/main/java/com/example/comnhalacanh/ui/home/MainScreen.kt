@@ -35,6 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
 
 private enum class MainTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
@@ -52,7 +53,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     var savedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var tastes by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var tasteEditor by remember { mutableStateOf(false) }
-    var selectedRecipe by remember { mutableStateOf<HomeRecipe?>(null) }
+    var selectedRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableIntStateOf(R.string.discover_all) }
     val homeList = rememberLazyListState()
@@ -63,6 +65,18 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
 
     fun toggleSaved(recipe: HomeRecipe) {
         savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
+    }
+
+    if (selectedRecipe != null) {
+        key(selectedRecipe.id) {
+            RecipeDetailScreen(
+                recipe = selectedRecipe,
+                saved = selectedRecipe.id in savedIds,
+                onSave = { toggleSaved(selectedRecipe) },
+                onBack = { selectedRecipeId = null },
+            )
+        }
+        return
     }
 
     Scaffold(
@@ -158,7 +172,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             }
                         }
                         items(HomeRecipes.take(3), key = { it.id }) { recipe ->
-                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipe = recipe })
+                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
                         }
                         item("note") {
                             Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
@@ -192,7 +206,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             EmptyPanel(R.string.discover_no_results, R.string.discover_no_results_body, R.string.discover_reset) { query = ""; category = R.string.discover_all }
                         }
                         items(filtered, key = { it.id }) { recipe ->
-                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipe = recipe })
+                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
                         }
                     }
                     MainTab.Notebook -> {
@@ -201,7 +215,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             EmptyPanel(R.string.notebook_empty, R.string.notebook_empty_body, R.string.notebook_action) { tab = MainTab.Discover }
                         }
                         items(HomeRecipes.filter { it.id in savedIds }, key = { it.id }) { recipe ->
-                            RecipeRow(recipe, true, { toggleSaved(recipe) }, { selectedRecipe = recipe })
+                            RecipeRow(recipe, true, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
                         }
                     }
                     MainTab.Profile -> {
@@ -252,20 +266,6 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
             dismissButton = { TextButton(onClick = { tasteEditor = false }) { Text(stringResource(R.string.taste_cancel)) } },
         )
     }
-    selectedRecipe?.let { recipe ->
-        AlertDialog(
-            onDismissRequest = { selectedRecipe = null },
-            title = { Text(stringResource(recipe.title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(recipe.description))
-                    Text(stringResource(R.string.recipe_preview_notice), style = MaterialTheme.typography.bodyMedium)
-                }
-            },
-            confirmButton = { TextButton(onClick = { toggleSaved(recipe) }) { Text(stringResource(if (recipe.id in savedIds) R.string.recipe_unsave else R.string.recipe_save, stringResource(recipe.title))) } },
-            dismissButton = { TextButton(onClick = { selectedRecipe = null }) { Text(stringResource(R.string.understood)) } },
-        )
-    }
 }
 
 @Composable
@@ -314,7 +314,7 @@ private fun RecipeRow(recipe: HomeRecipe, saved: Boolean, onSave: () -> Unit, on
     val name = stringResource(recipe.title)
     Surface(color = Color(0xFFFFFAF4), shape = MaterialTheme.shapes.large, tonalElevation = 0.dp) {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().testTag("open_" + recipe.id).clickable(onClick = onOpen).padding(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Explicit image placeholder until a licensed food photograph is supplied.
                 Box(Modifier.size(72.dp).background(if (recipe.category == R.string.discover_vegetable) OrganicOlive else SurfaceBeige, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
                     Icon(painterResource(if (recipe.category == R.string.discover_vegetable) R.drawable.ic_leaf else R.drawable.ic_bowl), null, tint = TextSecondary, modifier = Modifier.size(32.dp))

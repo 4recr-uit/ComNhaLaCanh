@@ -23,6 +23,9 @@ flowchart TD
 | `MainActivity.kt` | Edge-to-edge, system bar và điểm vào Compose |
 | `ui/auth/AuthScreen.kt` | Chọn màn hình, form state, dialog và Preview |
 | `ui/auth/AuthValidation.kt` | Kiểm tra dữ liệu thuần Kotlin, không gọi network |
+| `ui/home/MainScreen.kt` | Bốn tab, trạng thái lưu chung, ID món đang mở và điều hướng chi tiết bằng Compose state |
+| `ui/recipe/RecipeDetailScreen.kt` | Nội dung chi tiết cuộn theo section, callback lưu/quay lại và Preview chữ lớn |
+| `ui/recipe/RecipeDetails.kt`, `res/values/recipes.xml` | Khẩu phần, nguyên liệu, lượng, bước nấu và mẹo của bốn món mẫu; dùng cùng ID với HomeData |
 | `ui/components` | Nút, ô nhập, divider và gallery Preview |
 | `ui/theme` | Token màu/chữ/khoảng cách, shapes và theme sáng |
 | `res/values` | Chuỗi tiếng Việt và theme cửa sổ Android |

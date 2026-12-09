@@ -1,6 +1,6 @@
 # Kế hoạch giao diện theo ảnh tham khảo
 
-> Mốc triển khai bản đầu: SCR-01 và Trang chủ SCR-02 đã được viết; Khám phá/Sổ tay/Cá nhân có nội dung tối thiểu để thử thanh điều hướng. Có tìm kiếm không dấu, danh mục, lưu món và dialog chọn khẩu vị. Card món mở dialog giới thiệu, chưa phải SCR-05. Tạo ảnh Fosta thất bại do thiếu key: hero dùng logo gốc, thẻ món dùng placeholder icon. Không có ảnh món được giả lập. Các phần còn lại bên dưới tiếp tục là định hướng.
+> Cập nhật 09/12/2026: SCR-01, Trang chủ SCR-02 và Chi tiết SCR-05 đã có bản UI mẫu. Thẻ món từ Trang chủ/Khám phá/Sổ tay mở chi tiết theo ID, ẩn thanh tab dưới và Back giữ ngữ cảnh. Cả bốn món có khẩu phần, nguyên liệu, cách làm, mẹo và thao tác lưu chung; liên kết section và nút “Xem cách làm” cuộn tới nội dung. Chưa có chế độ nấu từng bước hoặc lưu trữ lâu dài. Hero Trang chủ dùng logo; thẻ và chi tiết dùng khung icon vì chưa có ảnh món. Các phần chưa triển khai bên dưới tiếp tục là định hướng.
 
 Ngày: 06/12/2026 · Trạng thái: **đề xuất để thảo luận trước khi viết UI**.
 
