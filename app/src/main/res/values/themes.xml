@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.ComNhaLaCanh" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.ComNhaLaCanh" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/background_cream</item>
+        <item name="android:colorAccent">@color/brand_terracotta</item>
+    </style>
 </resources>
