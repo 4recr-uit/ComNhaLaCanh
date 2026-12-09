@@ -38,7 +38,23 @@ flowchart TD
 
 Bản UI hiện có bốn tab: **Trang chủ**, **Khám phá**, **Sổ tay**, **Cá nhân**. Back từ tab phụ trở về Trang chủ. Khẩu vị mở bằng dialog từ Trang chủ hoặc Cá nhân; xác nhận mới áp dụng, hủy bỏ bản nháp. Món được lưu đồng nhất giữa tab trong trạng thái phiên.
 
-Nút **Bếp AI** nằm giữa Khám phá và Sổ tay, có từ mọi tab chính. Bấm nút đóng bàn phím và mở bảng giới thiệu trợ lý. Nút Đóng, CTA quay lại, Back hệ thống hoặc vuốt đóng chỉ đóng bảng; không đổi tab, từ khóa, vị trí cuộn hoặc món đã lưu. Trạng thái mở bảng được giữ qua saved-state restoration. Chi tiết công thức vẫn ẩn toàn bộ thanh dưới. Bảng giới thiệu nói rõ chưa kết nối AI; các khả năng được mô tả là dự kiến, không có form gửi hoặc câu trả lời giả.
+Nút **Bếp AI** nằm giữa Khám phá và Sổ tay, mở màn trợ lý và có trạng thái đang chọn riêng. Nút quay lại hoặc Back hệ thống trở về tab trước; chọn tab khác chuyển trực tiếp sang tab đó. Hội thoại, bản nháp và vị trí cuộn được giữ khi chuyển màn và qua saved-state restoration. Chi tiết mở từ thẻ món vẫn ẩn thanh dưới; Back trở về hội thoại. Khi bàn phím mở ở Bếp AI, thanh dưới tạm ẩn để dành chỗ nhập.
+
+Bản UI ngày 10/12/2026 dùng phản hồi cục bộ có nhãn **Chế độ minh họa · Chưa kết nối AI**:
+
+| Tương tác | Kết quả |
+|---|---|
+| Hôm nay nấu gì? | Gửi câu hỏi mẫu, trả gợi ý thịt kho trứng và canh rau ngót tôm |
+| Nấu từ nguyên liệu có sẵn | Điền “Tôi có ”, mở ô nhập; từ khóa nguyên liệu khớp các món mẫu |
+| Hỏi mẹo nấu ăn | Gửi câu hỏi và hiện mẹo rau muống xào cùng thẻ công thức |
+| Gửi | Bỏ khoảng trắng đầu/cuối, tối đa 500 ký tự; chặn rỗng và gửi đồng thời |
+| Đang trả lời | Hiện trạng thái chuẩn bị mẫu; hoàn tất sau 800ms |
+| Câu hỏi ngoài bộ mẫu | Giải thích giới hạn; Thử lại thay phản hồi bằng gợi ý bữa cơm có sẵn, không nhân đôi câu hỏi |
+| Thẻ món | Mở Chi tiết hoặc lưu/bỏ lưu theo ID chung với Sổ tay |
+| Cuộc trò chuyện mới | Hỏi xác nhận, xóa hội thoại và bản nháp; giữ món đã lưu |
+| Đủ 20 lượt | Thay ô nhập bằng lời nhắc bắt đầu cuộc trò chuyện mới |
+
+Không gửi nội dung nhập lên mạng, không suy luận khẩu vị và không sinh công thức mới. Khớp nguyên liệu chỉ là ví dụ từ khóa, không khẳng định người dùng đã có đủ nguyên liệu. Saved state không thay thế lưu trữ lâu dài.
 
 Cập nhật 09/12/2026: bấm món ở Trang chủ, Khám phá hoặc Sổ tay mở màn Chi tiết, ẩn thanh tab dưới. Back trên thanh trên cùng hoặc Back hệ thống trở lại đúng tab, truy vấn và vị trí cuộn. Nút lưu chỉ cập nhật trạng thái chung, không chuyển tab; bỏ lưu trong chi tiết vẫn cho phép đọc tiếp đến khi Back. Các nút Nguyên liệu/Cách làm/Mẹo hay và CTA “Xem cách làm” cuộn trong cùng trang. ID món đang mở và vị trí đọc dùng saved state; đây không phải lưu trữ lâu dài. Onboarding trong sơ đồ sau vẫn là đề xuất.
 

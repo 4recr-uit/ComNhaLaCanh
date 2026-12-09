@@ -1,5 +1,7 @@
 # Kế hoạch kiểm thử và nghiệm thu
 
+> Kiểm chứng hội thoại Bếp AI 10/12/2026: build debug/test APK, 16 unit test và lint qua (0 lỗi, 6 cảnh báo có sẵn). Runner máy ảo báo `OK (39 tests)` cho bộ đầy đủ ban đầu; sau bổ sung kiểm tra phản hồi đang chờ và sửa con trỏ ô nhập/điểm cuộn, chạy lại toàn bộ `AiChatScreenTest` và `AiNavigationTest` đạt `OK (10 tests)`. Tổng cộng 40 test thiết bị khác nhau đã được kiểm chứng trong đợt này, không phải một lần chạy cả 40. Bao gồm ba gợi ý nhanh, gõ tiếp sau “Tôi có ”, retry không nhân đôi câu hỏi, lưu món/mở Chi tiết, xác nhận reset, giữ bản nháp, khôi phục cả phản hồi đang chờ, màn 320dp/font 200%. Đã xem giao diện màn chào, bàn phím và phản hồi có thẻ món trên máy ảo. Ảnh/log cục bộ trong `build/ui-check`: `ai-chat-welcome.png`, `ai-chat-keyboard.png`, `ai-chat-reply.png`, `ai-chat-tests.txt`, `ai-chat-final-tests.txt`. Chưa kết nối dịch vụ AI, chưa kiểm tra TalkBack thủ công hoặc lưu lịch sử lâu dài.
+
 > Kiểm chứng thanh điều hướng Bếp AI 09/12/2026: build debug/test APK và 11 unit test qua; runner máy ảo báo `OK (34 tests)`, gồm 4 test mới trong `AiNavigationTest`. Đã kiểm tra nút giữa từ mọi tab, đóng/Back giữ điểm đến và truy vấn, phục hồi bảng đang mở, vị trí giữa Khám phá/Sổ tay và vùng chạm tối thiểu 48dp ở chiều rộng 320dp/font 200%, ẩn thanh dưới khi đọc Chi tiết. Lint: 0 lỗi, 6 cảnh báo có sẵn. Đã xem ảnh thanh dưới và bảng giới thiệu tại `build/ui-check/ai-bottom-bar.png`, `ai-intro.png`; log `ai-navigation-tests.txt`. Chưa kết nối hoặc kiểm thử dịch vụ AI; TalkBack thủ công còn cần kiểm tra.
 
 > Kiểm chứng Sổ tay 09/12/2026: build debug/test APK và 11 unit test qua; runner máy ảo báo `OK (30 tests)`, gồm 7 test Sổ tay mới. Đã kiểm tra tìm tên/nguyên liệu chỉ trong món đã lưu, phân biệt hai trạng thái rỗng, xóa tìm kiếm giữ danh sách, Hoàn tác món cuối/nhóm món, không trùng ID, ưu tiên thao tác lưu mới, chuyển tab/đọc chi tiết, phục hồi saved state và font 200%. Lint: 0 lỗi, 6 cảnh báo có sẵn. Đã xem trực quan màn rỗng, có món và snackbar Hoàn tác; log/ảnh ở `build/ui-check/notebook*` (không đưa vào Git). Chưa xác nhận TalkBack thủ công hoặc lưu trữ sau force-stop.
@@ -20,6 +22,9 @@ Cập nhật: 06/12/2026. Đây là kế hoạch cùng bản ghi kiểm chứng 
 | `AuthScreenTest` | 6 UI test: đăng ký lỗi/đúng, hiện/ẩn password, font 200%, reset, đăng nhập trống và Google mẫu |
 | `ExampleUnitTest` | Test mẫu phép tính; không xem là độ phủ nghiệp vụ |
 | `ExampleInstrumentedTest` | Test mẫu application context |
+| `AiConversationTest` | 5 unit test: giới hạn nhập/lượt, chặn gửi trùng, khớp nguyên liệu không dấu, retry và chống phản hồi cũ sau reset |
+| `AiChatScreenTest` | Hội thoại mẫu, thẻ món/Chi tiết/Sổ tay, retry, xác nhận reset, giữ bản nháp và khôi phục phản hồi đang chờ |
+| `AiNavigationTest` | Điểm vào từ mọi tab, trạng thái chọn, Back/khôi phục, thanh dưới ở 320dp/font 200%, ẩn thanh khi xem Chi tiết |
 | Android Lint | Phân tích tài nguyên, API và mã Android |
 
 Bản ghi triển khai ngày 06/12/2026: build debug và Lint qua; 7 unit test và 7 instrumentation test qua. Lần chạy thiết bị thành công dùng runner trực tiếp sau lỗi bước cài/chạy của Gradle; không khẳng định lần `connectedDebugAndroidTest` đó thành công. Log cục bộ có thể nằm ở `build/ui-check/instrumentation-results.txt`, không phải artifact được version control.

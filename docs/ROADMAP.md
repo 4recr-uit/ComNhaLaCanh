@@ -17,6 +17,8 @@ Cập nhật: 06/12/2026. Các giai đoạn theo thứ tự phụ thuộc, chưa
 
 M4 có thể tiến hành song song M2/M3 sau khi chốt quyền khách và hợp đồng dữ liệu. Không nối backend chỉ để thay thông báo mẫu mà thiếu xử lý lỗi, phiên và quyền dữ liệu.
 
+> Bếp AI (10/12/2026) đã có UI hội thoại và phản hồi cục bộ với thẻ công thức. Tích hợp AI thật, lịch sử lâu dài, hợp đồng dữ liệu và xử lý lỗi dịch vụ chưa triển khai; không tính bản minh họa này là hoàn thành thuật toán gợi ý M3.
+
 ## 2. Backlog gần nhất
 
 1. Chuẩn bị ảnh món có quyền sử dụng cho thẻ và Chi tiết.

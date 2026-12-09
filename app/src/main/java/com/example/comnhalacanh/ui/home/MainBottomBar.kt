@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
@@ -29,9 +31,9 @@ internal enum class MainTab(@param:StringRes val label: Int, @param:DrawableRes 
     Profile(R.string.nav_profile, R.drawable.ic_person),
 }
 
-/** Four destinations and a central assistant action. The action does not replace the selected tab. */
+/** Four destinations and a central assistant action. AI has its own active state; the previous tab remains the Back destination. */
 @Composable
-internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, onOpenAi: () -> Unit) {
+internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, onOpenAi: () -> Unit, aiSelected: Boolean = false) {
     Surface(color = BackgroundCream, shadowElevation = 6.dp) {
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -43,9 +45,9 @@ internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, on
                     Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             onClick = onOpenAi,
-                            shape = CircleShape, color = BrandTerracotta, contentColor = BackgroundCream,
+                            shape = CircleShape, color = if (aiSelected) TextCocoa else BrandTerracotta, contentColor = BackgroundCream,
                             shadowElevation = 5.dp, border = BorderStroke(2.dp, BrandHoney),
-                            modifier = Modifier.size(56.dp).testTag("open_ai"),
+                            modifier = Modifier.size(56.dp).testTag("open_ai").semantics { selected = aiSelected },
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(painterResource(R.drawable.ic_sparkles), stringResource(R.string.ai_open), modifier = Modifier.size(28.dp))
@@ -56,7 +58,7 @@ internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, on
                         Spacer(Modifier.height(6.dp))
                     }
                 }
-                val selected = selectedTab == item
+                val selected = !aiSelected && selectedTab == item
                 Column(
                     Modifier.weight(1f).heightIn(min = 64.dp).clip(MaterialTheme.shapes.medium)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item) })

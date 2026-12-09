@@ -14,12 +14,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -28,7 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
-import com.example.comnhalacanh.ui.ai.AiIntroSheet
+import com.example.comnhalacanh.ui.ai.AiChatScreen
+import com.example.comnhalacanh.ui.ai.rememberAiConversation
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
@@ -47,6 +50,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     var tastes by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
     var tasteEditor by remember { mutableStateOf(false) }
     var showAi by rememberSaveable { mutableStateOf(false) }
+    val conversation = rememberAiConversation()
+    val aiScreenState = rememberSaveableStateHolder()
+    val aiList = rememberLazyListState()
     var selectedRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
     var query by rememberSaveable { mutableStateOf("") }
@@ -62,6 +68,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
     BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipe == null) { tab = MainTab.Home }
+    BackHandler(enabled = showAi && selectedRecipe == null) { showAi = false }
 
     fun toggleSaved(recipe: HomeRecipe) {
         savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
@@ -118,7 +125,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         containerColor = BackgroundCream,
         snackbarHost = undoHost,
         bottomBar = {
-            MainBottomBar(selectedTab = tab, onSelect = { focus.clearFocus(); tab = it }, onOpenAi = { focus.clearFocus(); showAi = true })
+            if (!showAi || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                MainBottomBar(selectedTab = tab, onSelect = { focus.clearFocus(); showAi = false; tab = it }, onOpenAi = { focus.clearFocus(); showAi = true }, aiSelected = showAi)
+            }
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets), contentAlignment = Alignment.TopCenter) {
@@ -128,7 +137,11 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                 MainTab.Notebook -> notebookList
                 MainTab.Profile -> profileList
             }
-            if (tab == MainTab.Discover) {
+            if (showAi) {
+                aiScreenState.SaveableStateProvider("chat") {
+                    AiChatScreen(conversation, aiList, savedIds, ::toggleSaved, { selectedRecipeId = it.id }, { showAi = false })
+                }
+            } else if (tab == MainTab.Discover) {
                 DiscoverScreen(
                     query = query,
                     filters = RecipeFilters(category, maxMinutes, savedOnly, quickestFirst),
@@ -249,8 +262,6 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
             }
         }
     }
-
-    if (showAi) AiIntroSheet(onDismiss = { showAi = false })
 
     if (tasteEditor) {
         var draft by remember { mutableStateOf(tastes.toList()) }

@@ -26,8 +26,10 @@ class AiNavigationTest {
         listOf("Home", "Discover", "Notebook", "Profile").forEach { tab ->
             compose.onNodeWithTag("tab_$tab").performClick()
             compose.onNodeWithContentDescription("Mở trợ lý Bếp AI").performClick()
-            compose.onNodeWithTag("ai_intro").assertExists()
-            compose.onNodeWithTag("ai_preview_notice").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("ai_chat").assertExists()
+            compose.onNodeWithTag("ai_demo_badge").assertIsDisplayed()
+            compose.onNodeWithTag("open_ai").assertIsSelected()
+            compose.onNodeWithTag("tab_$tab").assertIsNotSelected()
             compose.onNodeWithTag("close_ai").performClick()
             compose.onNodeWithTag("tab_$tab").assertIsSelected()
         }
@@ -41,9 +43,9 @@ class AiNavigationTest {
         compose.onNodeWithTag("recipe_search").performImeAction()
         compose.onNodeWithTag("open_ai").performClick()
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithTag("ai_intro").assertExists()
+        compose.onNodeWithTag("ai_chat").assertExists()
         pressBack()
-        compose.onNodeWithTag("ai_intro").assertDoesNotExist()
+        compose.onNodeWithTag("ai_chat").assertDoesNotExist()
         compose.onNodeWithTag("tab_Discover").assertIsSelected()
         compose.onNodeWithTag("recipe_search").assertTextContains("dau hu")
     }
@@ -63,7 +65,9 @@ class AiNavigationTest {
             compose.onNodeWithTag("tab_$tab").assertIsDisplayed().assertWidthIsAtLeast(48.dp).performClick().assertIsSelected()
         }
         compose.onNodeWithTag("open_ai").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("ai_continue").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("ai_input").assertIsDisplayed()
+        compose.onNodeWithTag("ai_send").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        compose.onNodeWithTag("close_ai").assertIsDisplayed().performClick()
         compose.onNodeWithTag("tab_Profile").assertIsSelected()
     }
 
