@@ -2,6 +2,8 @@
 
 Cập nhật: 06/12/2026 · Toàn bộ thực thể nghiệp vụ dưới đây chưa được triển khai. Đây là mô hình logic cho dữ liệu mẫu và lưu trữ tương lai, không phải schema database hiện có.
 
+Hiện trạng khẩu vị 10/12/2026: UI dùng `TastePreferences(selected: List<String>)` với ID cục bộ ổn định, chia nhóm `Spice`, `Favorites`, `Avoided`. `Spice` chọn tối đa một; hai nhóm còn lại chọn nhiều. Đây là state mẫu có Saver, chưa phải thực thể `TasteProfile` có owner/thời gian trong schema đề xuất bên dưới.
+
 ## 1. Quy ước
 
 - ID là chuỗi ổn định, độc lập với tên hiển thị; không dùng chỉ số danh sách làm ID.

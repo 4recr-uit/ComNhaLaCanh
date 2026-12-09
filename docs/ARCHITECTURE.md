@@ -30,6 +30,9 @@ flowchart TD
 | `ui/discover/DiscoverScreen.kt` | Danh sách kết quả, tìm kiếm và bottom sheet có bản nháp; callback cập nhật state ở MainScreen |
 | `ui/discover/RecipeSearch.kt` | Chuẩn hóa và tìm nhiều từ, kết hợp loại món/thời gian/đã lưu, sắp xếp ổn định theo thời gian |
 | `ui/components/RecipeRow.kt` | Thẻ món chung cho Trang chủ, Khám phá, Sổ tay và Bếp AI |
+| `ui/profile/ProfileScreen.kt` | Thẻ khách, Sổ tay với số lượng từ saved IDs, tóm tắt khẩu vị và thông tin app |
+| `ui/profile/TasteEditorScreen.kt` | Màn chỉnh có bản nháp, xác nhận bỏ thay đổi, Lưu và Preview chữ lớn |
+| `ui/profile/TastePreferences.kt` | Danh mục ID ổn định, nhóm lựa chọn, quy tắc mức cay độc quyền, thứ tự chuẩn và Saver |
 | `ui/notebook/NotebookScreen.kt` | Tìm trong món đã lưu, tổng số món, danh sách và hai trạng thái rỗng; nhận callback từ MainScreen |
 | `ui/recipe/RecipeDetailScreen.kt` | Nội dung chi tiết cuộn theo section, callback lưu/quay lại và Preview chữ lớn |
 | `ui/recipe/RecipeDetails.kt`, `res/values/recipes.xml` | Khẩu phần, nguyên liệu, lượng, bước nấu và mẹo của bốn món mẫu; dùng cùng ID với HomeData |
@@ -43,6 +46,8 @@ State: `AuthRoute` giữ chế độ bằng `rememberSaveable`; form giữ tên/
 Sổ tay giữ truy vấn và danh sách ID chờ Hoàn tác tại `MainScreen` bằng `rememberSaveable`. `SnackbarHostState` chỉ quản lý thông báo; saved IDs vẫn là nguồn chung cho mọi màn. Bỏ lưu liên tiếp gộp thành một nhóm; Hoàn tác hợp nhất ID không trùng vào trạng thái hiện tại, không ghi đè cả bản sao danh sách cũ. Thao tác lưu/bỏ lưu mới trên cùng ID ở màn khác loại ID đó khỏi nhóm Hoàn tác. Host dùng chung với Chi tiết để thông báo vẫn tiếp cận được khi điều hướng. Chưa có lưu trữ lâu dài.
 
 Bếp AI (10/12/2026) có state tại `MainScreen`, tồn tại khi chuyển tab hoặc mở Chi tiết. `rememberAiConversation` hoàn tất phản hồi mẫu sau 800ms bằng coroutine; không gọi API. `AiConversation.Saver` giữ bản nháp, các lượt và ID kế tiếp qua saved-state restoration, giới hạn 20 lượt × 500 ký tự. Reset không tái sử dụng ID để tránh phản hồi cũ gắn vào lượt mới. `SaveableStateHolder` giữ trạng thái màn chat và sự kiện đã cuộn; `LazyListState` giữ vị trí cuộn. Không có lịch sử lưu xuống database hoặc đồng bộ tài khoản.
+
+Khẩu vị (10/12/2026) dùng `TastePreferences` thay danh sách resource ID. Bản đã lưu và cờ mở màn chỉnh ở `MainScreen` dùng `rememberSaveable`; bản nháp/confirm-discard ở `TasteEditorScreen` dùng Saver riêng. Các lựa chọn được chuẩn hóa theo thứ tự danh mục để chọn lại cùng giá trị không tạo thay đổi giả. `ProfileScreen` nhận state/callback, không quản lý nguồn tài khoản hoặc số món riêng. Snackbar Hoàn tác Sổ tay vẫn tiếp cận được ở màn chỉnh. Không thêm dependency, database hay thuật toán gợi ý.
 
 ## 2. Hướng mở rộng đề xuất
 

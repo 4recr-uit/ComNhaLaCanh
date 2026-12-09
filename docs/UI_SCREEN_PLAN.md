@@ -162,6 +162,8 @@ Bộ sưu tập: ảnh bìa + tên nhóm + số món
 
 ### SCR-07/08 — Cá nhân và khẩu vị
 
+Đã triển khai bản UI mẫu ngày 10/12/2026: thẻ khách, lối vào auth, Sổ tay kèm số món, trạng thái khẩu vị rỗng/đã chọn, giới thiệu app. Màn khẩu vị riêng có ba nhóm tùy chọn, Lưu, bỏ chọn tất cả, xác nhận rời màn khi có thay đổi; giữ bản nháp qua saved-state restoration. Chưa có cá nhân hóa món hoặc lưu trữ lâu dài.
+
 Cá nhân gồm tên/ảnh hoặc trạng thái khách, lối vào “Khẩu vị của tôi”, thông tin ứng dụng và truy cập auth. Không hiển thị dữ liệu tài khoản giả như phiên đang hoạt động.
 
 Màn hình khẩu vị chia nhóm nhỏ: mức ăn cay, nhóm món thích, nguyên liệu muốn tránh. Chọn mức dùng nhãn rõ; không chỉ dùng các chip “mặn/ngọt/béo” mà thiếu ý nghĩa mức độ.

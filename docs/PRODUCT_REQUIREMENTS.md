@@ -1,6 +1,6 @@
 # Yêu cầu sản phẩm
 
-> Cập nhật phạm vi triển khai: Trang chủ và điều hướng bốn tab đã có bản UI đầu. DISC-01 có danh sách mẫu; SEARCH-01 có tìm kiếm và lọc nhóm trên bốn món; SAVE-01 có lưu/bỏ lưu theo phiên; TASTE-01 có dialog lựa chọn. Các tiêu chí persistence, công thức đầy đủ và cá nhân hóa chưa hoàn tất. Gợi ý Trang chủ vẫn là biên tập mẫu, không xếp hạng theo khẩu vị.
+> Cập nhật phạm vi triển khai: Trang chủ và điều hướng bốn tab đã có bản UI đầu. DISC-01 có danh sách mẫu; SEARCH-01 có tìm kiếm và lọc nhóm trên bốn món; SAVE-01 có lưu/bỏ lưu theo phiên; TASTE-01 có màn chỉnh theo nhóm và tóm tắt đồng bộ Trang chủ/Cá nhân. Các tiêu chí persistence, công thức đầy đủ và cá nhân hóa chưa hoàn tất. Gợi ý Trang chủ vẫn là biên tập mẫu, không xếp hạng theo khẩu vị.
 
 Cập nhật: 06/12/2026 · Trạng thái: hiện trạng được đối chiếu; phạm vi MVP bên dưới là đề xuất.
 
@@ -27,7 +27,7 @@ P0 là nền tảng của bản UI đầu tiên; P1 là trải nghiệm công th
 | SEARCH-01 | Tìm theo tên món/nguyên liệu, lọc thuộc tính có dữ liệu | P1 | Chưa triển khai |
 | RECIPE-01 | Đọc chi tiết nguyên liệu, thời gian, khẩu phần và bước nấu | P1 | Chưa triển khai |
 | SAVE-01 | Lưu/bỏ lưu, xem danh sách đã lưu | P1 | Chưa triển khai |
-| TASTE-01 | Chọn, sửa và lưu khẩu vị | P1 | Chưa triển khai |
+| TASTE-01 | Chọn, sửa và lưu khẩu vị | P1 | UI mẫu có nhóm lựa chọn, bản nháp và xác nhận bỏ thay đổi; chưa lưu lâu dài |
 | SUGGEST-01 | Gợi ý dựa trên lựa chọn và giải thích lý do | P2 | Chưa triển khai |
 | AUTH-05 | Phiên đăng nhập thật, đăng xuất và xử lý hết phiên | P2 | Chưa triển khai |
 

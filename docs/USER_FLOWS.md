@@ -36,7 +36,7 @@ flowchart TD
 
 ## 2. Điều hướng công thức — đề xuất
 
-Bản UI hiện có bốn tab: **Trang chủ**, **Khám phá**, **Sổ tay**, **Cá nhân**. Back từ tab phụ trở về Trang chủ. Khẩu vị mở bằng dialog từ Trang chủ hoặc Cá nhân; xác nhận mới áp dụng, hủy bỏ bản nháp. Món được lưu đồng nhất giữa tab trong trạng thái phiên.
+Bản UI hiện có bốn tab: **Trang chủ**, **Khám phá**, **Sổ tay**, **Cá nhân**. Back từ tab phụ trở về Trang chủ. Khẩu vị mở bằng màn riêng từ Trang chủ hoặc Cá nhân, ẩn thanh điều hướng dưới; Lưu mới áp dụng bản nháp. Món được lưu đồng nhất giữa tab trong trạng thái phiên.
 
 Nút **Bếp AI** nằm giữa Khám phá và Sổ tay, mở màn trợ lý và có trạng thái đang chọn riêng. Nút quay lại hoặc Back hệ thống trở về tab trước; chọn tab khác chuyển trực tiếp sang tab đó. Hội thoại, bản nháp và vị trí cuộn được giữ khi chuyển màn và qua saved-state restoration. Chi tiết mở từ thẻ món vẫn ẩn thanh dưới; Back trở về hội thoại. Khi bàn phím mở ở Bếp AI, thanh dưới tạm ẩn để dành chỗ nhập.
 
@@ -104,6 +104,11 @@ Bỏ lưu tại Sổ tay cập nhật ngay và mở snackbar có Hoàn tác/Đó
 - Công thức đã bị gỡ: giữ thông báo phù hợp hoặc cho bỏ lưu; không làm hỏng toàn bộ danh sách.
 
 ### Khẩu vị (TASTE-01, SUGGEST-01)
+
+Cập nhật UI 10/12/2026: màn Cá nhân có thẻ khách, truy cập đăng nhập/đăng ký, Sổ tay kèm số món lưu thực tế, tóm tắt khẩu vị và giới thiệu ứng dụng. Không hiển thị tên/email hoặc phiên tài khoản giả. Back từ auth trở lại đúng tab và giữ dữ liệu mẫu.
+
+Màn chỉnh khẩu vị chia ba nhóm: mức cay (chọn một), món/vị yêu thích (chọn nhiều), nguyên liệu không thích (chọn nhiều). Mọi nhóm đều tùy chọn. Bỏ chọn tất cả chỉ xóa bản nháp; Lưu cập nhật đồng thời tóm tắt Trang chủ/Cá nhân rồi trở về nơi mở. Nút Lưu chỉ bật khi có khác biệt với bản đã lưu. Back khi chưa sửa thoát ngay; khi đã sửa hiện xác nhận Bỏ thay đổi hoặc Tiếp tục chỉnh. Bản nháp, trạng thái xác nhận và vị trí cuộn dùng saved state. Các lựa chọn chưa lọc công thức hoặc thay đổi phản hồi Bếp AI, chưa lưu lâu dài.
+
 
 - Mở màn hình lấy bản đã lưu; thay đổi chỉ cập nhật bản nháp.
 - Lưu thành công mới thay bản chính và cập nhật gợi ý.

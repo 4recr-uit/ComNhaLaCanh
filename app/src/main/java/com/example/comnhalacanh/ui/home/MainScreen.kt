@@ -3,14 +3,11 @@ package com.example.comnhalacanh.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,11 +29,13 @@ import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.ui.ai.AiChatScreen
 import com.example.comnhalacanh.ui.ai.rememberAiConversation
-import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
 import com.example.comnhalacanh.ui.discover.RecipeFilters
 import com.example.comnhalacanh.ui.notebook.NotebookScreen
+import com.example.comnhalacanh.ui.profile.ProfileScreen
+import com.example.comnhalacanh.ui.profile.TasteEditorScreen
+import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
 
@@ -47,8 +46,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     // Prototype state survives configuration changes, but is not durable account storage.
     var savedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    var tastes by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
-    var tasteEditor by remember { mutableStateOf(false) }
+    var tastes by rememberSaveable(stateSaver = TastePreferences.Saver) { mutableStateOf(TastePreferences()) }
+    var tasteEditor by rememberSaveable { mutableStateOf(false) }
     var showAi by rememberSaveable { mutableStateOf(false) }
     val conversation = rememberAiConversation()
     val aiScreenState = rememberSaveableStateHolder()
@@ -106,6 +105,16 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                 shape = MaterialTheme.shapes.large,
             )
         }
+    }
+
+    if (tasteEditor) {
+        TasteEditorScreen(
+            initialValue = tastes,
+            onSave = { tastes = it; tasteEditor = false },
+            onBack = { tasteEditor = false },
+            snackbarHost = undoHost,
+        )
+        return
     }
 
     if (selectedRecipe != null) {
@@ -172,6 +181,12 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                         tab = MainTab.Discover
                     },
                 )
+            } else if (tab == MainTab.Profile) {
+                ProfileScreen(tastes, savedIds.size, profileList,
+                    onEditTaste = { tasteEditor = true },
+                    onNotebook = { tab = MainTab.Notebook },
+                    onSignIn = onSignIn,
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -195,8 +210,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             item("hero") { HomeHero(onExplore = { tab = MainTab.Discover }) }
                             item("taste") {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty()) null else R.string.home_taste_edit) { tasteEditor = true }
-                                    if (tastes.isEmpty()) {
+                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
+                                    if (tastes.isEmpty) {
                                         Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
@@ -211,7 +226,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                                         }
                                     } else {
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            tastes.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
+                                            tastes.summaryLabels.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
                                         }
                                     }
                                 }
@@ -238,55 +253,13 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                         }
                         MainTab.Discover -> Unit
                         MainTab.Notebook -> Unit
-                        MainTab.Profile -> {
-                            item { PageTitle(R.string.profile_title, R.string.home_guest) }
-                            item {
-                                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        Text(stringResource(R.string.home_guest_body), style = MaterialTheme.typography.bodyLarge)
-                                        BrandPrimaryButton(stringResource(R.string.login), onSignIn)
-                                    }
-                                }
-                            }
-                            item {
-                                SectionTitle(R.string.home_taste_title, R.string.home_taste_edit) { tasteEditor = true }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    tastes.forEach { SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(it)) }) }
-                                }
-                            }
-                            item { PageTitle(R.string.profile_about, R.string.profile_about_body) }
-                            item { Text(stringResource(R.string.profile_local_notice), style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
-                        }
+                        MainTab.Profile -> Unit
                     }
                 }
             }
         }
     }
 
-    if (tasteEditor) {
-        var draft by remember { mutableStateOf(tastes.toList()) }
-        AlertDialog(
-            onDismissRequest = { tasteEditor = false },
-            title = { Text(stringResource(R.string.taste_dialog_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.taste_dialog_body))
-                    Spacer(Modifier.height(12.dp))
-                    TasteOptions.forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(value = option in draft, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { checked -> draft = if (checked) draft + option else draft - option }).heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = option in draft, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                            Text(stringResource(option), modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { tastes = draft.toList(); tasteEditor = false }) { Text(stringResource(R.string.taste_save)) } },
-            dismissButton = { TextButton(onClick = { tasteEditor = false }) { Text(stringResource(R.string.taste_cancel)) } },
-        )
-    }
 }
 
 @Composable
@@ -319,14 +292,6 @@ private fun SectionTitle(@StringRes title: Int, @StringRes action: Int?, onActio
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
         if (action != null) TextButton(onClick = onAction) { Text(stringResource(action), style = MaterialTheme.typography.labelSmall) }
-    }
-}
-
-@Composable
-private fun PageTitle(@StringRes title: Int, @StringRes subtitle: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
     }
 }
 

@@ -43,11 +43,14 @@ class HomeScreenTest {
         compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("choose_taste"))
         compose.onNodeWithTag("choose_taste").performClick()
-        compose.onNodeWithText("Ít cay").performClick()
-        compose.onNodeWithText("Hủy").performClick()
+        compose.onNodeWithTag("taste_list").performScrollToNode(hasTestTag("taste_mild"))
+        compose.onNodeWithTag("taste_mild").performClick()
+        compose.onNodeWithTag("taste_back").performClick()
+        compose.onNodeWithTag("taste_discard").performClick()
         compose.onNodeWithText("Ít cay").assertDoesNotExist()
         compose.onNodeWithTag("choose_taste").performClick()
-        compose.onNodeWithText("Ít cay").performClick()
+        compose.onNodeWithTag("taste_list").performScrollToNode(hasTestTag("taste_mild"))
+        compose.onNodeWithTag("taste_mild").performClick()
         compose.onNodeWithText("Lưu khẩu vị").performClick()
         compose.onNodeWithText("Ít cay").assertExists()
     }

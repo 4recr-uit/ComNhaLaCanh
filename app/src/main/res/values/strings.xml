@@ -58,8 +58,6 @@ một ngày ấm lòng.</string>
     <string name="home_note_title">Chút thương trong căn bếp</string>
     <string name="home_note_body">Không cần cầu kỳ. Một món bạn thích, một bát cơm nóng — vậy cũng đủ thành một bữa cơm nhà.</string>
     <string name="home_sample_label">Gợi ý minh họa</string>
-    <string name="home_guest">Bạn đang khám phá với tư cách khách</string>
-    <string name="home_guest_body">Ghé bếp, chọn khẩu vị và lưu vài món bạn muốn thử.</string>
     <string name="discover_title">Khám phá công thức</string>
     <string name="discover_intro">Bắt đầu từ những món quen trong căn bếp Việt.</string>
     <string name="discover_search">Tìm món ăn, nguyên liệu</string>
@@ -87,14 +85,11 @@ một ngày ấm lòng.</string>
     <string name="recipe_greens_description">Giòn xanh, thơm tỏi, một món rau thật dễ thương.</string>
     <string name="recipe_tofu">Đậu hũ sốt cà chua</string>
     <string name="recipe_tofu_description">Mềm béo, chua dịu, giản đơn mà đưa cơm.</string>
-    <string name="taste_dialog_title">Bạn thích vị nào?</string>
-    <string name="taste_dialog_body">Có thể chọn nhiều sở thích và thay đổi bất cứ lúc nào.</string>
     <string name="taste_mild">Ít cay</string>
     <string name="taste_less_sweet">Ít ngọt</string>
     <string name="taste_vegetables">Thích món rau</string>
     <string name="taste_rich">Đậm đà</string>
     <string name="taste_save">Lưu khẩu vị</string>
-    <string name="taste_cancel">Hủy</string>
     <string name="profile_title">Góc nhỏ của bạn</string>
     <string name="profile_about">Về Cơm Nhà Lá Cành</string>
     <string name="profile_about_body">Một cuốn sổ tay nấu ăn mang cảm hứng từ bữa cơm Việt. Mỗi khẩu vị, một công thức riêng.</string>
