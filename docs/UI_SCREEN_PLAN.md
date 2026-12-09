@@ -4,6 +4,8 @@
 
 Ngày: 06/12/2026 · Trạng thái: **đề xuất để thảo luận trước khi viết UI**.
 
+Triển khai tiếp ngày 09/12/2026: SCR-03/04 đã có tìm kiếm tên và toàn bộ nguyên liệu (hỗ trợ không dấu, nhiều từ), loại món, thời gian tối đa, chỉ món đã lưu và sắp xếp nhanh nhất trước. Bảng lọc có bản nháp, đặt lại và áp dụng kèm số kết quả; các nhãn lọc đang dùng có thể bỏ riêng. Kết quả rỗng có thao tác xóa tìm kiếm và bộ lọc. Vẫn dùng bốn món mẫu; chưa thêm lọc khẩu vị/độ khó vì bộ dữ liệu chưa có phân loại tương ứng.
+
 Ảnh tham khảo người dùng cung cấp gồm bốn màn hình: Trang chủ, Khám phá công thức, Chi tiết công thức và Sổ tay. Tài liệu này phân tích cấu trúc và đề xuất thứ tự thiết kế; không xác nhận các chức năng trong ảnh đã được triển khai.
 
 ## 1. Kết luận định hướng

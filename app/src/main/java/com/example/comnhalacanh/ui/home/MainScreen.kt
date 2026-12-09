@@ -5,7 +5,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -29,12 +28,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.components.RecipeRow
+import com.example.comnhalacanh.ui.discover.DiscoverScreen
+import com.example.comnhalacanh.ui.discover.RecipeFilters
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
 
@@ -57,6 +58,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableIntStateOf(R.string.discover_all) }
+    var maxMinutes by rememberSaveable { mutableIntStateOf(0) }
+    var savedOnly by rememberSaveable { mutableStateOf(false) }
+    var quickestFirst by rememberSaveable { mutableStateOf(false) }
     val homeList = rememberLazyListState()
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
@@ -110,132 +114,122 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
             }
         },
     ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets), contentAlignment = Alignment.TopCenter) {
             val listState = when (tab) {
                 MainTab.Home -> homeList
                 MainTab.Discover -> discoverList
                 MainTab.Notebook -> notebookList
                 MainTab.Profile -> profileList
             }
-            val filtered = HomeRecipes.filter { recipe ->
-                val text = stringResource(recipe.title) + " " + recipe.searchIngredients
-                (category == R.string.discover_all || recipe.category == category) && normalizeSearch(text).contains(normalizeSearch(query))
-            }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("main_list"),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                when (tab) {
-                    MainTab.Home -> {
-                        item("greeting") {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(48.dp)) {
-                                    Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(12.dp), tint = BrandTerracotta)
-                                }
-                                Column {
-                                    Text(stringResource(R.string.home_greeting), style = MaterialTheme.typography.titleSmall)
-                                    Text(stringResource(R.string.home_question), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            if (tab == MainTab.Discover) {
+                DiscoverScreen(
+                    query = query,
+                    filters = RecipeFilters(category, maxMinutes, savedOnly, quickestFirst),
+                    savedIds = savedIds,
+                    listState = discoverList,
+                    onQueryChange = { query = it },
+                    onFiltersChange = {
+                        category = it.category
+                        maxMinutes = it.maxMinutes
+                        savedOnly = it.savedOnly
+                        quickestFirst = it.quickestFirst
+                    },
+                    onSave = ::toggleSaved,
+                    onOpen = { selectedRecipeId = it.id },
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("main_list"),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    when (tab) {
+                        MainTab.Home -> {
+                            item("greeting") {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(48.dp)) {
+                                        Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(12.dp), tint = BrandTerracotta)
+                                    }
+                                    Column {
+                                        Text(stringResource(R.string.home_greeting), style = MaterialTheme.typography.titleSmall)
+                                        Text(stringResource(R.string.home_question), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                    }
                                 }
                             }
-                        }
-                        item("hero") { HomeHero(onExplore = { tab = MainTab.Discover }) }
-                        item("taste") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SectionTitle(R.string.home_taste_title, if (tastes.isEmpty()) null else R.string.home_taste_edit) { tasteEditor = true }
-                                if (tastes.isEmpty()) {
-                                    Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                        Column(Modifier.padding(16.dp)) {
-                                            Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(stringResource(R.string.home_taste_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                                            TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
-                                                Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(stringResource(R.string.home_taste_action))
+                            item("hero") { HomeHero(onExplore = { tab = MainTab.Discover }) }
+                            item("taste") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty()) null else R.string.home_taste_edit) { tasteEditor = true }
+                                    if (tastes.isEmpty()) {
+                                        Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
+                                                Spacer(Modifier.height(4.dp))
+                                                Text(stringResource(R.string.home_taste_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                                TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
+                                                    Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(stringResource(R.string.home_taste_action))
+                                                }
                                             }
                                         }
+                                    } else {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            tastes.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
+                                        }
                                     }
-                                } else {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        tastes.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
+                                }
+                            }
+                            item("section") {
+                                Column {
+                                    Text(stringResource(R.string.home_sample_label), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                    SectionTitle(R.string.home_suggestions, R.string.home_see_all) { tab = MainTab.Discover }
+                                    Text(stringResource(R.string.home_suggestions_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                }
+                            }
+                            items(HomeRecipes.take(3), key = { it.id }) { recipe ->
+                                RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
+                            }
+                            item("note") {
+                                Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(painterResource(R.drawable.ic_leaf), null, tint = TextCocoa)
+                                        Text(stringResource(R.string.home_note_title), style = MaterialTheme.typography.headlineSmall)
+                                        Text(stringResource(R.string.home_note_body), style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
                             }
                         }
-                        item("section") {
-                            Column {
-                                Text(stringResource(R.string.home_sample_label), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                SectionTitle(R.string.home_suggestions, R.string.home_see_all) { tab = MainTab.Discover }
-                                Text(stringResource(R.string.home_suggestions_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        MainTab.Discover -> Unit
+                        MainTab.Notebook -> {
+                            item { PageTitle(R.string.notebook_title, R.string.notebook_intro) }
+                            if (savedIds.isEmpty()) item {
+                                EmptyPanel(R.string.notebook_empty, R.string.notebook_empty_body, R.string.notebook_action) { tab = MainTab.Discover }
+                            }
+                            items(HomeRecipes.filter { it.id in savedIds }, key = { it.id }) { recipe ->
+                                RecipeRow(recipe, true, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
                             }
                         }
-                        items(HomeRecipes.take(3), key = { it.id }) { recipe ->
-                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
-                        }
-                        item("note") {
-                            Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
-                                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(painterResource(R.drawable.ic_leaf), null, tint = TextCocoa)
-                                    Text(stringResource(R.string.home_note_title), style = MaterialTheme.typography.headlineSmall)
-                                    Text(stringResource(R.string.home_note_body), style = MaterialTheme.typography.bodyMedium)
+                        MainTab.Profile -> {
+                            item { PageTitle(R.string.profile_title, R.string.home_guest) }
+                            item {
+                                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Text(stringResource(R.string.home_guest_body), style = MaterialTheme.typography.bodyLarge)
+                                        BrandPrimaryButton(stringResource(R.string.login), onSignIn)
+                                    }
                                 }
                             }
-                        }
-                    }
-                    MainTab.Discover -> {
-                        item { PageTitle(R.string.discover_title, R.string.discover_intro) }
-                        item {
-                            OutlinedTextField(
-                                value = query, onValueChange = { query = it },
-                                label = { Text(stringResource(R.string.discover_search)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                                singleLine = true, shape = MaterialTheme.shapes.extraLarge,
-                                modifier = Modifier.fillMaxWidth().testTag("recipe_search"),
-                            )
-                        }
-                        item {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(R.string.discover_all, R.string.discover_main, R.string.discover_soup, R.string.discover_vegetable).forEach { option ->
-                                    FilterChip(selected = category == option, onClick = { category = option }, label = { Text(stringResource(option)) })
+                            item {
+                                SectionTitle(R.string.home_taste_title, R.string.home_taste_edit) { tasteEditor = true }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    tastes.forEach { SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(it)) }) }
                                 }
                             }
+                            item { PageTitle(R.string.profile_about, R.string.profile_about_body) }
+                            item { Text(stringResource(R.string.profile_local_notice), style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
                         }
-                        if (filtered.isEmpty()) item {
-                            EmptyPanel(R.string.discover_no_results, R.string.discover_no_results_body, R.string.discover_reset) { query = ""; category = R.string.discover_all }
-                        }
-                        items(filtered, key = { it.id }) { recipe ->
-                            RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
-                        }
-                    }
-                    MainTab.Notebook -> {
-                        item { PageTitle(R.string.notebook_title, R.string.notebook_intro) }
-                        if (savedIds.isEmpty()) item {
-                            EmptyPanel(R.string.notebook_empty, R.string.notebook_empty_body, R.string.notebook_action) { tab = MainTab.Discover }
-                        }
-                        items(HomeRecipes.filter { it.id in savedIds }, key = { it.id }) { recipe ->
-                            RecipeRow(recipe, true, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
-                        }
-                    }
-                    MainTab.Profile -> {
-                        item { PageTitle(R.string.profile_title, R.string.home_guest) }
-                        item {
-                            Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text(stringResource(R.string.home_guest_body), style = MaterialTheme.typography.bodyLarge)
-                                    BrandPrimaryButton(stringResource(R.string.login), onSignIn)
-                                }
-                            }
-                        }
-                        item {
-                            SectionTitle(R.string.home_taste_title, R.string.home_taste_edit) { tasteEditor = true }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                tastes.forEach { SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(it)) }) }
-                            }
-                        }
-                        item { PageTitle(R.string.profile_about, R.string.profile_about_body) }
-                        item { Text(stringResource(R.string.profile_local_notice), style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
                     }
                 }
             }
@@ -306,34 +300,6 @@ private fun PageTitle(@StringRes title: Int, @StringRes subtitle: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-    }
-}
-
-@Composable
-private fun RecipeRow(recipe: HomeRecipe, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit) {
-    val name = stringResource(recipe.title)
-    Surface(color = Color(0xFFFFFAF4), shape = MaterialTheme.shapes.large, tonalElevation = 0.dp) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().testTag("open_" + recipe.id).clickable(onClick = onOpen).padding(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Explicit image placeholder until a licensed food photograph is supplied.
-                Box(Modifier.size(72.dp).background(if (recipe.category == R.string.discover_vegetable) OrganicOlive else SurfaceBeige, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(if (recipe.category == R.string.discover_vegetable) R.drawable.ic_leaf else R.drawable.ic_bowl), null, tint = TextSecondary, modifier = Modifier.size(32.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(name, style = MaterialTheme.typography.labelMedium)
-                    Text(stringResource(recipe.description), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(painterResource(R.drawable.ic_clock), null, modifier = Modifier.size(14.dp), tint = TextSecondary)
-                        Text(stringResource(R.string.recipe_time, recipe.minutes) + " · " + stringResource(R.string.recipe_easy), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    }
-                }
-                val status = stringResource(if (saved) R.string.recipe_saved else R.string.recipe_not_saved)
-                IconButton(onClick = onSave, modifier = Modifier.testTag("save_" + recipe.id).semantics { stateDescription = status }) {
-                    Icon(painterResource(if (saved) R.drawable.ic_check else R.drawable.ic_bookmark), stringResource(if (saved) R.string.recipe_unsave else R.string.recipe_save, name), tint = if (saved) BrandTerracotta else TextSecondary)
-                }
-            }
-        }
     }
 }
 

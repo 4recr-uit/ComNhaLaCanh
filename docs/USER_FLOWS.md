@@ -65,6 +65,10 @@ flowchart LR
 
 ### Tìm kiếm (SEARCH-01)
 
+Hiện có trên dữ liệu mẫu (09/12/2026): tìm tên và nguyên liệu, không phân biệt dấu/chữ hoa; mọi từ khóa phải khớp, không yêu cầu cùng thứ tự. Loại món, thời gian tối đa và trạng thái đã lưu kết hợp AND. Sắp xếp mặc định giữ thứ tự biên tập; “Nhanh nhất trước” tăng dần thời gian, giữ thứ tự cũ khi bằng nhau. Đếm kết quả theo đúng điều kiện đang dùng.
+
+Bảng lọc giữ bản nháp: Đóng, Back hoặc vuốt xuống bỏ thay đổi; Đặt lại chỉ xóa bản nháp; Xem kết quả mới áp dụng. Từ khóa hiện tại vẫn tham gia số kết quả xem trước. Xóa từ khóa giữ bộ lọc; bỏ từng nhãn chỉ xóa điều kiện đó; hành động ở trạng thái rỗng xóa cả tìm kiếm, bộ lọc và sắp xếp. Lựa chọn được giữ qua chuyển tab, đọc chi tiết và saved-state restoration; không ghi thành khẩu vị cá nhân. Nguồn mẫu cục bộ không giả lập loading/lỗi mạng. Các quy tắc dưới đây dành cho khi nối nguồn thật:
+
 - Trống → gợi ý chung; đang tải → tiến trình; thành công → danh sách; không có món → thông điệp rỗng; lỗi → thử lại.
 - Khi thay truy vấn nhanh, chỉ kết quả truy vấn mới nhất được hiển thị.
 - Bộ lọc có nhãn đã chọn và thao tác xóa; giữ truy vấn sau khi mở công thức rồi quay lại.

@@ -68,8 +68,6 @@ một ngày ấm lòng.</string>
     <string name="discover_soup">Món canh</string>
     <string name="discover_vegetable">Món rau</string>
     <string name="discover_no_results">Chưa tìm thấy món phù hợp</string>
-    <string name="discover_no_results_body">Bạn thử từ khóa khác hoặc chọn tất cả món nhé.</string>
-    <string name="discover_reset">Xóa tìm kiếm</string>
     <string name="notebook_title">Sổ tay của tôi</string>
     <string name="notebook_intro">Những món ngon bạn muốn trở lại.</string>
     <string name="notebook_empty">Sổ tay chờ món ngon đầu tiên</string>
