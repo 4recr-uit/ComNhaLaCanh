@@ -11,11 +11,13 @@ Cập nhật: 06/12/2026. Các giai đoạn theo thứ tự phụ thuộc, chưa
 | M0 — Nền tảng UI | Theme, font, component, auth mẫu | Build, validation test, UI test và xem trực quan auth | Đã có bản đầu; kiểm tra thiết bị/accessibility còn cần mở rộng |
 | M1 — Khám phá và đọc | Dữ liệu mẫu chung, thẻ món, Khám phá, Chi tiết | DISC-01 và RECIPE-01 hoạt động, xử lý ảnh thiếu/ID sai | Đã có luồng đọc bằng dữ liệu mẫu; cần ảnh và mở rộng kiểm tra thiết bị |
 | M2 — Tìm và lưu | Tìm kiếm, bộ lọc, Đã lưu, lưu trữ cục bộ | SEARCH-01, SAVE-01; dữ liệu còn sau restart | Có tìm kiếm, bảng lọc, sắp xếp và lưu món trong state; còn persistence |
-| M3 — Khẩu vị | Onboarding tùy chọn, sửa sở thích, gợi ý theo quy tắc | TASTE-01, SUGGEST-01; giải thích đúng, có fallback | Chưa bắt đầu; phụ thuộc nội dung và taxonomy |
+| M3 — Khẩu vị | Onboarding tùy chọn, sửa sở thích, gợi ý theo quy tắc | TASTE-01, SUGGEST-01; giải thích đúng, có fallback | Đã có UI Cá nhân và chỉnh khẩu vị theo nhóm; còn onboarding, persistence và quy tắc gợi ý |
 | M4 — Dịch vụ tài khoản | Backend auth, Google/reset, phiên và chính sách dữ liệu | Auth thật được kiểm thử, không còn thông báo mẫu cho luồng đã nối | Chưa chốt nhà cung cấp |
 | M5 — Bản thử nghiệm | Nội dung có quyền sử dụng, thiết bị mục tiêu, release signing | Checklist phát hành đạt theo phạm vi | Chưa sẵn sàng |
 
 M4 có thể tiến hành song song M2/M3 sau khi chốt quyền khách và hợp đồng dữ liệu. Không nối backend chỉ để thay thông báo mẫu mà thiếu xử lý lỗi, phiên và quyền dữ liệu.
+
+> Bếp AI (10/12/2026) đã có UI hội thoại và phản hồi cục bộ với thẻ công thức. Tích hợp AI thật, lịch sử lâu dài, hợp đồng dữ liệu và xử lý lỗi dịch vụ chưa triển khai; không tính bản minh họa này là hoàn thành thuật toán gợi ý M3.
 
 ## 2. Backlog gần nhất
 

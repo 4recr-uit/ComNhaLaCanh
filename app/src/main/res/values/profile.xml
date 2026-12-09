@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_eyebrow">BẾP NHÀ CỦA BẠN</string>
+    <string name="profile_subtitle">Gói ghém những món ngon và vị quen.</string>
+    <string name="profile_guest_title">Người bạn của bếp</string>
+    <string name="profile_guest_badge">Chế độ khách</string>
+    <string name="profile_sign_in">Đăng nhập / Đăng ký</string>
+    <string name="profile_account_note">Bạn vẫn có thể khám phá và lưu món trong bản trải nghiệm.</string>
+    <string name="profile_notebook_title">Sổ tay của tôi</string>
+    <string name="profile_notebook_empty">Chưa lưu món nào. Ghé bếp tìm món bạn thích.</string>
+    <plurals name="profile_saved_count">
+        <item quantity="other">%d món đã lưu · Mở sổ tay</item>
+    </plurals>
+    <string name="profile_taste_title">Khẩu vị của tôi</string>
+    <string name="profile_taste_empty">Bạn thích ăn cay nhẹ hay đậm đà? Chọn vài sở thích để ghi lại vị quen của mình.</string>
+    <string name="profile_taste_edit">Chỉnh khẩu vị</string>
+    <string name="profile_taste_note">Sở thích đang được ghi nhận trong bản mẫu, chưa thay đổi gợi ý món.</string>
+    <string name="profile_demo_title">Một góc bếp đang lớn lên</string>
+    <string name="taste_editor_title">Khẩu vị của tôi</string>
+    <string name="taste_editor_headline">Mỗi người, một vị quen.</string>
+    <string name="taste_editor_intro">Chọn những điều bạn thích. Mọi mục đều tùy chọn và có thể đổi bất cứ lúc nào.</string>
+    <string name="taste_spice_title">Bạn ăn cay thế nào?</string>
+    <string name="taste_spice_hint">Chọn một mức phù hợp với bạn.</string>
+    <string name="taste_favorites_title">Món và vị bạn thích</string>
+    <string name="taste_favorites_hint">Có thể chọn nhiều sở thích.</string>
+    <string name="taste_avoided_title">Nguyên liệu không thích</string>
+    <string name="taste_avoided_hint">Có thể chọn nhiều nguyên liệu. Bản mẫu chỉ ghi nhận sở thích, chưa lọc món theo các lựa chọn này.</string>
+    <string name="taste_no_chilli">Không ăn cay</string>
+    <string name="taste_medium">Cay vừa</string>
+    <string name="taste_hot">Cay nhiều</string>
+    <string name="taste_soup">Thích món canh</string>
+    <string name="taste_braised">Thích món kho</string>
+    <string name="taste_shrimp">Tôm</string>
+    <string name="taste_peanut">Đậu phộng</string>
+    <string name="taste_mushroom">Nấm</string>
+    <string name="taste_avoid_shrimp">Không thích tôm</string>
+    <string name="taste_avoid_peanut">Không thích đậu phộng</string>
+    <string name="taste_avoid_mushroom">Không thích nấm</string>
+    <string name="taste_clear">Bỏ chọn tất cả</string>
+    <string name="taste_back">Quay lại</string>
+    <string name="taste_discard_title">Bỏ thay đổi chưa lưu?</string>
+    <string name="taste_discard_body">Khẩu vị đã lưu của bạn sẽ được giữ nguyên.</string>
+    <string name="taste_discard_confirm">Bỏ thay đổi</string>
+    <string name="taste_keep_editing">Tiếp tục chỉnh</string>
+</resources>

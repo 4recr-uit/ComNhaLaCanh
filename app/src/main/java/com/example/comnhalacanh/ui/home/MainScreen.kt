@@ -1,61 +1,57 @@
 package com.example.comnhalacanh.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
-import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.ai.AiChatScreen
+import com.example.comnhalacanh.ui.ai.rememberAiConversation
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
 import com.example.comnhalacanh.ui.discover.RecipeFilters
 import com.example.comnhalacanh.ui.notebook.NotebookScreen
+import com.example.comnhalacanh.ui.profile.ProfileScreen
+import com.example.comnhalacanh.ui.profile.TasteEditorScreen
+import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.theme.*
-
-private enum class MainTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
-    Home(R.string.nav_home, R.drawable.ic_home),
-    Discover(R.string.nav_discover, R.drawable.ic_search),
-    Notebook(R.string.nav_notebook, R.drawable.ic_book),
-    Profile(R.string.nav_profile, R.drawable.ic_person),
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(onSignIn: () -> Unit = {}) {
+    val focus = LocalFocusManager.current
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     // Prototype state survives configuration changes, but is not durable account storage.
     var savedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    var tastes by rememberSaveable { mutableStateOf<List<Int>>(emptyList()) }
-    var tasteEditor by remember { mutableStateOf(false) }
+    var tastes by rememberSaveable(stateSaver = TastePreferences.Saver) { mutableStateOf(TastePreferences()) }
+    var tasteEditor by rememberSaveable { mutableStateOf(false) }
+    var showAi by rememberSaveable { mutableStateOf(false) }
+    val conversation = rememberAiConversation()
+    val aiScreenState = rememberSaveableStateHolder()
+    val aiList = rememberLazyListState()
     var selectedRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
     var query by rememberSaveable { mutableStateOf("") }
@@ -70,7 +66,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
-    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && selectedRecipe == null) { tab = MainTab.Home }
+    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipe == null) { tab = MainTab.Home }
+    BackHandler(enabled = showAi && selectedRecipe == null) { showAi = false }
 
     fun toggleSaved(recipe: HomeRecipe) {
         savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
@@ -110,6 +107,16 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         }
     }
 
+    if (tasteEditor) {
+        TasteEditorScreen(
+            initialValue = tastes,
+            onSave = { tastes = it; tasteEditor = false },
+            onBack = { tasteEditor = false },
+            snackbarHost = undoHost,
+        )
+        return
+    }
+
     if (selectedRecipe != null) {
         key(selectedRecipe.id) {
             RecipeDetailScreen(
@@ -127,31 +134,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         containerColor = BackgroundCream,
         snackbarHost = undoHost,
         bottomBar = {
-            Surface(color = BackgroundCream, shadowElevation = 6.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    MainTab.entries.forEach { item ->
-                        val selected = item == tab
-                        val label = stringResource(item.label)
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 64.dp).clip(MaterialTheme.shapes.medium)
-                                .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.Tab, onClick = { tab = item })
-                                .testTag("tab_" + item.name).padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                Modifier.size(52.dp, 30.dp).background(if (selected) SurfaceBeige else Color.Transparent, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(painterResource(item.icon), null, tint = if (selected) BrandTerracotta else TextSecondary, modifier = Modifier.size(23.dp))
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) BrandTerracotta else TextSecondary, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
+            if (!showAi || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                MainBottomBar(selectedTab = tab, onSelect = { focus.clearFocus(); showAi = false; tab = it }, onOpenAi = { focus.clearFocus(); showAi = true }, aiSelected = showAi)
             }
         },
     ) { insets ->
@@ -162,7 +146,11 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                 MainTab.Notebook -> notebookList
                 MainTab.Profile -> profileList
             }
-            if (tab == MainTab.Discover) {
+            if (showAi) {
+                aiScreenState.SaveableStateProvider("chat") {
+                    AiChatScreen(conversation, aiList, savedIds, ::toggleSaved, { selectedRecipeId = it.id }, { showAi = false })
+                }
+            } else if (tab == MainTab.Discover) {
                 DiscoverScreen(
                     query = query,
                     filters = RecipeFilters(category, maxMinutes, savedOnly, quickestFirst),
@@ -193,6 +181,12 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                         tab = MainTab.Discover
                     },
                 )
+            } else if (tab == MainTab.Profile) {
+                ProfileScreen(tastes, savedIds.size, profileList,
+                    onEditTaste = { tasteEditor = true },
+                    onNotebook = { tab = MainTab.Notebook },
+                    onSignIn = onSignIn,
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -216,8 +210,8 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             item("hero") { HomeHero(onExplore = { tab = MainTab.Discover }) }
                             item("taste") {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty()) null else R.string.home_taste_edit) { tasteEditor = true }
-                                    if (tastes.isEmpty()) {
+                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
+                                    if (tastes.isEmpty) {
                                         Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
@@ -232,7 +226,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                                         }
                                     } else {
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            tastes.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
+                                            tastes.summaryLabels.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
                                         }
                                     }
                                 }
@@ -259,55 +253,13 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                         }
                         MainTab.Discover -> Unit
                         MainTab.Notebook -> Unit
-                        MainTab.Profile -> {
-                            item { PageTitle(R.string.profile_title, R.string.home_guest) }
-                            item {
-                                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        Text(stringResource(R.string.home_guest_body), style = MaterialTheme.typography.bodyLarge)
-                                        BrandPrimaryButton(stringResource(R.string.login), onSignIn)
-                                    }
-                                }
-                            }
-                            item {
-                                SectionTitle(R.string.home_taste_title, R.string.home_taste_edit) { tasteEditor = true }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    tastes.forEach { SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(it)) }) }
-                                }
-                            }
-                            item { PageTitle(R.string.profile_about, R.string.profile_about_body) }
-                            item { Text(stringResource(R.string.profile_local_notice), style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
-                        }
+                        MainTab.Profile -> Unit
                     }
                 }
             }
         }
     }
 
-    if (tasteEditor) {
-        var draft by remember { mutableStateOf(tastes.toList()) }
-        AlertDialog(
-            onDismissRequest = { tasteEditor = false },
-            title = { Text(stringResource(R.string.taste_dialog_title)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.taste_dialog_body))
-                    Spacer(Modifier.height(12.dp))
-                    TasteOptions.forEach { option ->
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(value = option in draft, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { checked -> draft = if (checked) draft + option else draft - option }).heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = option in draft, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                            Text(stringResource(option), modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { tastes = draft.toList(); tasteEditor = false }) { Text(stringResource(R.string.taste_save)) } },
-            dismissButton = { TextButton(onClick = { tasteEditor = false }) { Text(stringResource(R.string.taste_cancel)) } },
-        )
-    }
 }
 
 @Composable
@@ -340,14 +292,6 @@ private fun SectionTitle(@StringRes title: Int, @StringRes action: Int?, onActio
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
         if (action != null) TextButton(onClick = onAction) { Text(stringResource(action), style = MaterialTheme.typography.labelSmall) }
-    }
-}
-
-@Composable
-private fun PageTitle(@StringRes title: Int, @StringRes subtitle: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-        Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
     }
 }
 

@@ -12,7 +12,7 @@ Triển khai tiếp ngày 09/12/2026: SCR-03/04 đã có tìm kiếm tên và to
 
 Giữ phong cách Warm Organic Minimalism đã chốt: nền kem, nâu đất, olive, ảnh món Việt và typography Be Vietnam Pro/Lora. Chuyển trọng tâm từ auth sang vòng trải nghiệm **tìm cảm hứng → tìm món → đọc công thức → lưu lại → điều chỉnh khẩu vị**.
 
-Đề xuất điều hướng mới gồm **Trang chủ · Khám phá · Sổ tay · Cá nhân**. Phương án bốn tab đã được dùng cho bản Trang chủ theo yêu cầu triển khai tiếp theo của người dùng. Các màn hình chuyên sâu và phạm vi mở rộng chưa được coi là đã triển khai.
+Điều hướng cập nhật ngày 10/12/2026: **Trang chủ · Khám phá · Bếp AI · Sổ tay · Cá nhân**. Bốn tab và nút tròn Bếp AI ở giữa có trạng thái đang chọn riêng. Bếp AI mở màn hội thoại mẫu với gợi ý nhanh, nhập câu hỏi, đang trả lời, thử lại và tạo cuộc trò chuyện mới. Thẻ món mở Chi tiết và dùng chung trạng thái lưu với Sổ tay. Back trở về tab trước, giữ hội thoại/bản nháp/vị trí cuộn. Chưa kết nối dịch vụ AI hoặc sinh công thức thật.
 
 ## 2. Phân tích tham khảo
 
@@ -23,7 +23,7 @@ Giữ phong cách Warm Organic Minimalism đã chốt: nền kem, nâu đất, o
 | Chi tiết có ảnh lớn, metadata và phần giải thích phù hợp | Đưa món ăn và cách nấu lên đầu | Chỉ hiển thị lý do khớp từ quy tắc thật; ẩn đánh giá/lượt lưu nếu chưa có dữ liệu |
 | Chi tiết có tab nguyên liệu/cách làm/mẹo | Tách khối nội dung dễ quét | Bản đầu dùng liên kết cuộn tới section để đọc liền mạch; có thể nâng thành tab sau |
 | Sổ tay có tab Đã lưu/Bộ sưu tập nhưng hiển thị thẻ nhóm | Tổ chức công thức theo thói quen | Đã lưu phải hiển thị món; thẻ “Món yêu thích”, “Cơm nhà hằng ngày” thuộc Bộ sưu tập |
-| Thanh dưới có nút ngôi sao nổi giữa | Tạo điểm nhấn cho tính năng gợi ý | Chưa đưa vào bản đầu; cần mục đích và nhãn rõ trước khi tạo lối vào riêng |
+| Thanh dưới có nút ngôi sao nổi giữa | Tạo điểm nhấn cho tính năng gợi ý | Đã bổ sung nút Bếp AI với icon tia sáng, nhãn đọc rõ và màn hội thoại mẫu riêng |
 | Lá, chất liệu vải/gỗ và bóng nhẹ | Tạo chất Việt, mộc và ấm | Chất liệu nằm chủ yếu trong ảnh; trang trí UI nhẹ để giữ độ đọc và không lấn nút |
 
 Không đưa khung điện thoại, nền bàn và status bar minh họa vào giao diện ứng dụng. Không sao chép ảnh món trong bản tham khảo làm tài nguyên sản phẩm; cần ảnh riêng có nguồn hoặc được tạo theo yêu cầu sau.
@@ -61,7 +61,7 @@ Mũi tên T → P minh họa đường từ Cá nhân; nếu mở khẩu vị t�
 
 | Mã kế hoạch | Giao diện | Mức ưu tiên | Phạm vi bản đầu |
 |---|---|---|---|
-| SCR-01 | Khung ứng dụng và điều hướng dưới | Đợt 1 | Bốn tab, active state, back và inset |
+| SCR-01 | Khung ứng dụng và điều hướng dưới | Đợt 1 | Bốn tab và nút Bếp AI ở giữa, active state, back và inset |
 | SCR-02 | Trang chủ | Đợt 1 | Hero, tóm tắt khẩu vị, danh sách gợi ý chung |
 | SCR-03 | Khám phá / kết quả tìm kiếm | Đợt 2 | Danh mục, truy vấn và danh sách món |
 | SCR-04 | Sheet bộ lọc | Đợt 2 | Lựa chọn có dữ liệu, áp dụng, đặt lại |
@@ -162,6 +162,8 @@ Bộ sưu tập: ảnh bìa + tên nhóm + số món
 
 ### SCR-07/08 — Cá nhân và khẩu vị
 
+Đã triển khai bản UI mẫu ngày 10/12/2026: thẻ khách, lối vào auth, Sổ tay kèm số món, trạng thái khẩu vị rỗng/đã chọn, giới thiệu app. Màn khẩu vị riêng có ba nhóm tùy chọn, Lưu, bỏ chọn tất cả, xác nhận rời màn khi có thay đổi; giữ bản nháp qua saved-state restoration. Chưa có cá nhân hóa món hoặc lưu trữ lâu dài.
+
 Cá nhân gồm tên/ảnh hoặc trạng thái khách, lối vào “Khẩu vị của tôi”, thông tin ứng dụng và truy cập auth. Không hiển thị dữ liệu tài khoản giả như phiên đang hoạt động.
 
 Màn hình khẩu vị chia nhóm nhỏ: mức ăn cay, nhóm món thích, nguyên liệu muốn tránh. Chọn mức dùng nhãn rõ; không chỉ dùng các chip “mặn/ngọt/béo” mà thiếu ý nghĩa mức độ.
@@ -225,7 +227,7 @@ Bản thử UI cần thao tác hoạt động trong memory. Persistence là mố
 
 | Điểm | Phương án đề xuất |
 |---|---|
-| Điều hướng | Bốn tab, bỏ nút ngôi sao ở bản đầu |
+| Điều hướng | Bốn tab và nút Bếp AI ở giữa theo yêu cầu cập nhật; mở hội thoại mẫu, chưa kết nối AI |
 | Truy cập nội dung | Cho khám phá bằng khách, auth tiếp tục là luồng riêng |
 | Lưu và yêu thích | Một hành động Lưu với bookmark; chưa tách hai hệ thống |
 | Tìm kiếm | Nằm trong Khám phá, không thêm tab riêng |

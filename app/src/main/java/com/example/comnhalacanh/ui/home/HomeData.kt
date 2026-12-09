@@ -21,7 +21,5 @@ val HomeRecipes = listOf(
     HomeRecipe("dau-hu", R.string.recipe_tofu, R.string.recipe_tofu_description, 20, R.string.discover_vegetable, "đậu hũ cà chua"),
 )
 
-val TasteOptions = listOf(R.string.taste_mild, R.string.taste_less_sweet, R.string.taste_vegetables, R.string.taste_rich)
-
 fun normalizeSearch(value: String): String = Normalizer.normalize(value.trim().lowercase(java.util.Locale.ROOT), Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "").replace('đ', 'd')
