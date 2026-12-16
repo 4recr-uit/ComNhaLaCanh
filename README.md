@@ -29,11 +29,16 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 | Tính năng | Trải nghiệm hướng đến | Trạng thái |
 |---|---|---|
 | Tài khoản | Đăng nhập, đăng ký và khôi phục mật khẩu | Đã có giao diện, điều hướng và kiểm tra biểu mẫu |
-| Khám phá món ăn | Tìm món Việt theo tên, nguyên liệu và nhu cầu bữa ăn | Dự kiến phát triển |
-| Công thức và sổ tay | Xem nguyên liệu, các bước nấu và lưu món yêu thích | Dự kiến phát triển |
-| Khẩu vị cá nhân | Thiết lập sở thích để nhận gợi ý phù hợp | Dự kiến phát triển |
+| Tủ lạnh | Thêm, sửa, xóa nguyên liệu, chọn số người và thời gian nấu | Lưu trên thiết bị |
+| Gợi ý và khám phá | Phân biệt món nấu ngay, cần kiểm tra lượng hoặc cần bổ sung | Đối sánh cục bộ trên bốn món mẫu |
+| Công thức và Sổ tay | Đổi khẩu phần, xem nguyên liệu và cách nấu, lưu món yêu thích | Hoạt động cục bộ |
+| Khẩu vị | Ưu tiên nhóm món yêu thích và lọc nguyên liệu cần tránh | Lưu trên thiết bị |
+| Dinh dưỡng | Xem năng lượng và macro cho một phần hoặc cả món | Số liệu minh họa |
+| Bếp AI | Hỏi về nguyên liệu cần chuẩn bị, mẹo và các bước nấu | Phản hồi mẫu theo ngữ cảnh, chưa kết nối Qwen |
 
-Phiên bản hiện tại tập trung vào nền tảng giao diện. Xác thực tài khoản, kết nối Google và gửi email chưa được tích hợp; các thao tác tương ứng chưa tạo tài khoản hoặc phiên đăng nhập thật.
+Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, bếp sẽ báo thiếu 200 g thịt cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để xem định lượng mới.
+
+Ứng dụng chạy ngoại tuyến. Xác thực, API Go và model Qwen chưa được tích hợp.
 
 ## Thiết kế trải nghiệm
 
@@ -50,6 +55,10 @@ Phong cách **Warm Organic Minimalism** thể hiện qua nền kem, nâu đất,
 | `ui/auth` | Màn hình xác thực, điều hướng nội bộ và kiểm tra dữ liệu biểu mẫu |
 | `ui/components` | Các thành phần tái sử dụng: nút, ô nhập, đường phân cách |
 | `ui/theme` | Hệ thống màu, typography, hình dạng và khoảng cách |
+| `data/GuestKitchen.kt` | Dữ liệu khách trên máy, lưu bằng SharedPreferences |
+| `ui/fridge` | Nhập nguyên liệu, đổi đơn vị, đối sánh khẩu phần và xếp hạng bốn món mẫu |
+| `ui/home`, `ui/discover`, `ui/notebook`, `ui/profile` | Trang chủ và các tab chức năng |
+| `ui/recipe`, `ui/ai` | Công thức, bảng dinh dưỡng và hỏi đáp minh họa |
 | `res` và `assets` | Chuỗi giao diện, logo, icon, font và giấy phép tài nguyên |
 
 Logic kiểm tra biểu mẫu được tách khỏi phần trình bày để kiểm thử độc lập. Các thành phần giao diện có Compose Preview phục vụ quá trình phát triển.
