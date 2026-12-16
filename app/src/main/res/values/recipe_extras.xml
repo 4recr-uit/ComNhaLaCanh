@@ -1,0 +1,27 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
+    <string name="detail_nutrition">Dinh dưỡng</string>
+    <string name="detail_serving_count">%1$d khẩu phần</string>
+    <string name="detail_servings_label">Số khẩu phần</string>
+    <string name="detail_decrease_servings">Giảm số khẩu phần</string>
+    <string name="detail_increase_servings">Tăng số khẩu phần</string>
+    <string name="detail_quantity_note">Định lượng thay đổi theo số người ăn.</string>
+    <string name="pantry_ready">Nấu ngay · đủ nguyên liệu cho %1$d người</string>
+    <string name="pantry_missing_title">Cần bổ sung nguyên liệu</string>
+    <string name="pantry_check_title">Cần kiểm tra nguyên liệu</string>
+    <string name="pantry_missing">Thiếu %1$s</string>
+    <string name="pantry_check">Kiểm tra lượng %1$s</string>
+    <string name="nutrition_sample">Số liệu minh họa · giả định theo một khẩu phần.</string>
+    <string name="nutrition_one_portion">1 khẩu phần</string>
+    <string name="nutrition_whole_dish">Cả món (%1$d khẩu phần)</string>
+    <string name="nutrition_energy">Năng lượng</string>
+    <string name="nutrition_protein">Đạm</string>
+    <string name="nutrition_carbs">Carbohydrate</string>
+    <string name="nutrition_fat">Chất béo</string>
+    <string name="nutrition_disclaimer">Các số liệu chỉ để minh họa, chưa được đo hoặc tính từ nguyên liệu thực tế.</string>
+    <string name="nutrition_ask_ai">Hỏi Bếp AI về món này</string>
+    <string name="nutrition_help">Tìm hiểu số liệu dinh dưỡng</string>
+    <string name="nutrition_help_title">Về số liệu minh họa</string>
+    <string name="nutrition_help_body">Bếp dùng số liệu mẫu cho một phần ăn. Giá trị cả món bằng số liệu một phần nhân với số người bạn chọn.</string>
+    <string name="nutrition_help_close">Đã hiểu</string>
+    <string name="recipe_artwork_description">Minh họa món %1$s</string>
+</resources>

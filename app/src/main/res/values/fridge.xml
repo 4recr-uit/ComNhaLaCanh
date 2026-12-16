@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
+    <string name="fridge_title">Tủ lạnh nhà mình</string>
+    <string name="fridge_intro">Nhà mình còn gì? Chọn nguyên liệu để xem món nào nấu được ngay.</string>
+    <string name="fridge_search_label">Tìm nguyên liệu</string>
+    <string name="fridge_search_hint">Cà chua, trứng, rau ngót…</string>
+    <string name="fridge_add">Thêm</string>
+    <string name="fridge_empty_title">Tủ lạnh đang chờ bạn</string>
+    <string name="fridge_empty_body">Bạn có thể thêm cả gia vị như dầu ăn, muối và nước mắm.</string>
+    <string name="fridge_items_heading">Nguyên liệu đã chọn</string>
+    <string name="fridge_quantity">Số lượng</string>
+    <string name="fridge_quantity_hint">0,5</string>
+    <string name="fridge_optional">Để trống nếu chưa biết lượng.</string>
+    <string name="fridge_unknown">Chưa nhập lượng</string>
+    <string name="fridge_unit">Đơn vị</string>
+    <string name="fridge_save">Lưu nguyên liệu</string>
+    <string name="fridge_edit">Sửa %1$s</string>
+    <string name="fridge_cancel">Hủy</string>
+    <string name="fridge_servings">Khẩu phần</string>
+    <string name="fridge_servings_value">%1$d người</string>
+    <string name="fridge_time">Thời gian nấu tối đa</string>
+    <string name="fridge_unlimited">Không giới hạn</string>
+    <string name="fridge_minutes">%1$d phút</string>
+    <string name="fridge_suggest">Xem món gợi ý</string>
+    <string name="fridge_no_results">Không tìm thấy nguyên liệu phù hợp.</string>
+    <string name="fridge_invalid_quantity">Nhập số dương có tối đa 2 chữ số thập phân hoặc để trống.</string>
+    <string name="fridge_back">Quay lại</string>
+    <string name="fridge_clear_search">Xóa tìm kiếm</string>
+    <string name="fridge_quick_add">Thêm nhanh nguyên liệu</string>
+    <string name="fridge_add_new">Thêm %1$s</string>
+    <string name="fridge_remove_item">Xóa %1$s</string>
+    <string name="fridge_increase_servings">Tăng khẩu phần</string>
+    <string name="fridge_decrease_servings">Giảm khẩu phần</string>
+    <string name="fridge_edit_short">Sửa</string>
+</resources>

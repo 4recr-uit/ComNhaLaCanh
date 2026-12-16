@@ -29,7 +29,7 @@ val TasteChoices = listOf(
     TasteOption("mushroom", TasteGroup.Avoided, R.string.taste_mushroom, R.string.taste_avoid_mushroom),
 )
 
-/** UI preferences only: these do not filter recipes or represent allergy screening. */
+/** Preferences for the local recipe suggestions. These are not allergy screening. */
 @Immutable
 data class TastePreferences(val selected: List<String> = emptyList()) {
     val isEmpty: Boolean get() = selected.isEmpty()
