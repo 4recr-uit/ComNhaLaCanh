@@ -1,5 +1,6 @@
 package com.example.comnhalacanh.ui
 
+import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,7 +12,7 @@ import com.example.comnhalacanh.ui.auth.AuthRoute
 import com.example.comnhalacanh.ui.home.MainScreen
 
 @Composable
-fun AppRoot() {
+fun AppRoot(preferences: SharedPreferences? = null) {
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
     val screens = rememberSaveableStateHolder()
@@ -20,7 +21,7 @@ fun AppRoot() {
         AuthRoute(onExplore = { explored = true; showAuth = false })
     } else {
         screens.SaveableStateProvider("main") {
-            MainScreen(onSignIn = { showAuth = true })
+            MainScreen(preferences = preferences, onSignIn = { showAuth = true })
         }
     }
 }

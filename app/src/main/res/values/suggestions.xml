@@ -1,0 +1,28 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
+    <string name="kitchen_home_title">Tủ lạnh\nnhà mình</string>
+    <string name="kitchen_empty">Tìm món ngon từ những nguyên liệu bạn đang có.</string>
+    <string name="kitchen_ask_fridge">Hôm nay mình có thể nấu gì từ tủ lạnh?</string>
+    <string name="kitchen_ask_hint">Dùng %1$d nguyên liệu đã lưu trong tủ lạnh.</string>
+    <string name="kitchen_stock">%1$d nguyên liệu cho %2$d người</string>
+    <string name="kitchen_more">%1$s và %2$d loại khác</string>
+    <string name="kitchen_add">Thêm nguyên liệu</string>
+    <string name="kitchen_edit">Mở tủ lạnh</string>
+    <string name="kitchen_matches">Món từ tủ lạnh</string>
+    <string name="kitchen_samples">Gợi ý từ 4 công thức mẫu</string>
+    <string name="kitchen_results">Gợi ý cho %1$d người</string>
+    <string name="kitchen_general">Tủ lạnh còn trống. Bạn có thể xem các món mẫu hoặc thêm nguyên liệu để biết món nào nấu được ngay.</string>
+    <string name="kitchen_limit">Nấu trong %1$d phút trở lại</string>
+    <string name="kitchen_no_results">Thử tăng thời gian nấu hoặc chỉnh khẩu vị để xem thêm món.</string>
+    <string name="kitchen_ready">Nấu ngay</string>
+    <string name="kitchen_check">Cần kiểm tra</string>
+    <string name="kitchen_missing">Cần bổ sung</string>
+    <string name="kitchen_ready_for">Đủ nguyên liệu cho %1$d người</string>
+    <string name="kitchen_shortage">Thiếu %1$s</string>
+    <string name="kitchen_verify">Kiểm tra lượng %1$s</string>
+    <string name="kitchen_ask">Cần chuẩn bị gì để nấu %1$s cho %2$d người?</string>
+    <string name="kitchen_ai_context">%1$s · %2$d người</string>
+    <string name="kitchen_ai_blocked">Món này có nguyên liệu bạn đã chọn tránh. Bạn có thể chọn món khác trong phần gợi ý.</string>
+    <string name="kitchen_ai_empty">Chưa có món mẫu phù hợp với lựa chọn của bạn. Hãy thử chỉnh thời gian nấu hoặc khẩu vị.</string>
+    <string name="kitchen_ai_meals">Bạn có thể tham khảo các món dưới đây cho %1$d người. Mở từng món để xem lượng nguyên liệu cần chuẩn bị.</string>
+    <string name="kitchen_ai_remove">Bỏ ngữ cảnh món ăn</string>
+</resources>

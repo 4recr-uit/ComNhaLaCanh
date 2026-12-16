@@ -14,7 +14,7 @@
     <string name="profile_taste_title">Khẩu vị của tôi</string>
     <string name="profile_taste_empty">Bạn thích ăn cay nhẹ hay đậm đà? Chọn vài sở thích để ghi lại vị quen của mình.</string>
     <string name="profile_taste_edit">Chỉnh khẩu vị</string>
-    <string name="profile_taste_note">Sở thích đang được ghi nhận trong bản mẫu, chưa thay đổi gợi ý món.</string>
+    <string name="profile_taste_note">Bếp ưu tiên nhóm món bạn thích và loại nguyên liệu bạn muốn tránh khi gợi ý.</string>
     <string name="profile_demo_title">Một góc bếp đang lớn lên</string>
     <string name="taste_editor_title">Khẩu vị của tôi</string>
     <string name="taste_editor_headline">Mỗi người, một vị quen.</string>
@@ -24,7 +24,7 @@
     <string name="taste_favorites_title">Món và vị bạn thích</string>
     <string name="taste_favorites_hint">Có thể chọn nhiều sở thích.</string>
     <string name="taste_avoided_title">Nguyên liệu không thích</string>
-    <string name="taste_avoided_hint">Có thể chọn nhiều nguyên liệu. Bản mẫu chỉ ghi nhận sở thích, chưa lọc món theo các lựa chọn này.</string>
+    <string name="taste_avoided_hint">Bếp sẽ bỏ qua món có nguyên liệu bạn chọn khi gợi ý. Bộ lọc này không bảo đảm an toàn dị ứng.</string>
     <string name="taste_no_chilli">Không ăn cay</string>
     <string name="taste_medium">Cay vừa</string>
     <string name="taste_hot">Cay nhiều</string>

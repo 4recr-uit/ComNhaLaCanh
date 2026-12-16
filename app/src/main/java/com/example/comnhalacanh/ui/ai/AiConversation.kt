@@ -8,8 +8,11 @@ import kotlinx.coroutines.delay
 
 enum class AiTurnStatus { Pending, Complete, Unavailable }
 enum class DemoReplyKind { Meal, Ingredients, Tips, Unavailable }
-data class DemoReply(val kind: DemoReplyKind, val recipeIds: List<String> = emptyList())
-data class AiTurn(val id: Int, val prompt: String, val status: AiTurnStatus, val fallback: Boolean = false)
+data class DemoReply(val kind: DemoReplyKind, val recipeIds: List<String> = emptyList(), val text: String? = null)
+data class AiTurn(
+    val id: Int, val prompt: String, val status: AiTurnStatus,
+    val fallback: Boolean = false, val reply: DemoReply = sampleAiReply(prompt, fallback),
+)
 
 /** Deterministic local examples, not an AI inference or a personalized recommendation. */
 fun sampleAiReply(prompt: String, fallback: Boolean = false): DemoReply {
@@ -41,19 +44,18 @@ class AiConversation(draft: String = "", turns: List<AiTurn> = emptyList(), next
     val canSend: Boolean get() = draft.isNotBlank() && pending == null && !full
 
     fun edit(value: String) { draft = value.take(MAX_LENGTH) }
-    fun send(prompt: String = draft) {
+    fun send(prompt: String = draft, reply: DemoReply = sampleAiReply(prompt)) {
         if (pending != null || full || prompt.isBlank()) return
-        turns = turns + AiTurn(nextId++, prompt.trim().take(MAX_LENGTH), AiTurnStatus.Pending)
+        turns = turns + AiTurn(nextId++, prompt.trim().take(MAX_LENGTH), AiTurnStatus.Pending, reply = reply)
         draft = ""
     }
     fun finish(id: Int) {
         val turn = pending?.takeIf { it.id == id } ?: return
-        val reply = sampleAiReply(turn.prompt, turn.fallback)
-        turns = turns.dropLast(1) + turn.copy(status = if (reply.kind == DemoReplyKind.Unavailable) AiTurnStatus.Unavailable else AiTurnStatus.Complete)
+        turns = turns.dropLast(1) + turn.copy(status = if (turn.reply.kind == DemoReplyKind.Unavailable) AiTurnStatus.Unavailable else AiTurnStatus.Complete)
     }
-    fun retry(id: Int) {
+    fun retry(id: Int, reply: DemoReply = sampleAiReply("", fallback = true)) {
         val turn = turns.lastOrNull()?.takeIf { it.id == id && it.status == AiTurnStatus.Unavailable } ?: return
-        turns = turns.dropLast(1) + turn.copy(status = AiTurnStatus.Pending, fallback = true)
+        turns = turns.dropLast(1) + turn.copy(status = AiTurnStatus.Pending, fallback = true, reply = reply)
     }
     fun reset() { turns = emptyList(); draft = "" }
 
@@ -62,8 +64,19 @@ class AiConversation(draft: String = "", turns: List<AiTurn> = emptyList(), next
         const val MAX_TURNS = 20
         // Bounded saved state; prompts and answers are never sent over a network.
         val Saver = listSaver<AiConversation, String>(
-            save = { state -> listOf(state.draft, state.nextId.toString()) + state.turns.flatMap { listOf(it.id.toString(), it.prompt, it.status.name, it.fallback.toString()) } },
-            restore = { values -> AiConversation(values[0], values.drop(2).chunked(4).map { AiTurn(it[0].toInt(), it[1], AiTurnStatus.valueOf(it[2]), it[3].toBoolean()) }, values[1].toInt()) },
+            save = { state ->
+                listOf(state.draft, state.nextId.toString()) + state.turns.flatMap { turn ->
+                    listOf(turn.id.toString(), turn.prompt, turn.status.name, turn.fallback.toString(),
+                        turn.reply.kind.name, turn.reply.recipeIds.joinToString(","), turn.reply.text.orEmpty())
+                }
+            },
+            restore = { values ->
+                val turns = values.drop(2).chunked(7).map {
+                    val reply = DemoReply(DemoReplyKind.valueOf(it[4]), it[5].split(',').filter(String::isNotBlank), it[6].ifBlank { null })
+                    AiTurn(it[0].toInt(), it[1], AiTurnStatus.valueOf(it[2]), it[3].toBoolean(), reply)
+                }
+                AiConversation(values[0], turns, values[1].toInt())
+            },
         )
     }
 }

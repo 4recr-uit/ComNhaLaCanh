@@ -4,6 +4,7 @@
     <string name="ai_open">Mở trợ lý Bếp AI</string>
     <string name="ai_close">Quay lại màn trước</string>
     <string name="ai_title">Trợ lý bếp nhà</string>
+    <string name="ai_context_intro">Bạn có thể hỏi về nguyên liệu, số người ăn, cách nấu hoặc mẹo cho món này. Bếp đang dùng công thức mẫu trên máy.</string>
     <string name="ai_headline">Hôm nay, mình nấu gì?</string>
     <string name="ai_description">Kể bếp nghe bạn đang có nguyên liệu gì, hoặc chọn một gợi ý để bắt đầu.</string>
     <string name="ai_demo_badge">Chế độ minh họa · Chưa kết nối AI</string>

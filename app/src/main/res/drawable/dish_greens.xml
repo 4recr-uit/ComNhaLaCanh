@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#D9C8AC" android:pathData="M18,54 C9,50 8,60 16,66 C20,69 25,68 29,65 L91,65 C95,68 100,69 104,66 C112,60 111,50 102,54 L94,56 L26,56 Z"/>
+    <path android:fillColor="#FFF9EC" android:strokeColor="#D6C7AE" android:strokeWidth="2" android:pathData="M15,49 C10,45 10,55 17,60 C20,62 24,61 28,58 L92,58 C96,61 100,62 103,60 C110,55 110,45 105,49 L95,51 L25,51 Z"/>
+    <path android:fillColor="#CBB99D" android:pathData="M25,57 C28,82 41,98 60,100 C79,98 92,82 95,57 Z"/>
+    <path android:fillColor="#FFF8E9" android:strokeColor="#D6C7AE" android:strokeWidth="2" android:pathData="M23,49 C26,77 40,92 60,94 C80,92 94,77 97,49 Z"/>
+    <path android:strokeWidth="2" android:strokeColor="#C5B297" android:fillColor="#FFF9EB" android:pathData="M23,53C23,22 97,22 97,53Q93,81 60,86Q26,82 23,53Z"/>
+    <path android:fillColor="#557345" android:pathData="M28,55C28,28 92,28 92,55Q91,78 60,81Q30,77 28,55Z"/>
+    <path android:strokeColor="#BC8854" android:strokeWidth="2.1" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M48,25C53,19 42,19 48,12M61,24C67,16 54,16 61,7M74,25C80,19 69,19 74,13"/>
+    <path android:fillColor="#557345" android:pathData="M29,56 C41,51 77,52 91,57 C87,72 75,80 60,81 C45,80 33,72 29,56 Z"/>
+    <path android:fillColor="#71904C" android:pathData="M35,59 C45,54 76,55 85,59 C80,69 71,75 60,76 C49,75 40,69 35,59 Z"/>
+    <path android:fillColor="#385F39" android:pathData="M32,53Q23,36 43,39Q51,25 61,42Q64,26 80,35Q93,37 87,57Q58,66 32,53"/>
+    <path android:fillColor="#83A64E" android:pathData="M31,45Q44,34 53,49Q39,55 31,45M45,35Q59,28 62,45Q49,48 45,35M66,49Q74,30 89,41Q84,51 66,49"/>
+    <path android:strokeWidth="3" android:strokeLineCap="round" android:strokeColor="#B2C769" android:pathData="M34,52Q46,39 73,49M46,56Q56,43 83,45"/>
+    <path android:fillColor="#FAD788" android:pathData="M32,48q6,-9 10,1q-7,4 -10,-1M55,40q5,-8 11,1q-3,6 -11,-1M74,53q6,-11 12,-1q-5,5 -12,1"/>
+    <!-- glossy water spinach stems, layered in a loose tumble -->
+    <path android:fillColor="#86A954" android:pathData="M37,66 C45,60 54,57 65,56 C71,55 76,56 80,58 C69,58 56,62 44,70 Z"/>
+    <path android:fillColor="#B1BB69" android:pathData="M39,65 C48,61 58,58 68,57 L70,59 C59,61 49,65 41,68 Z"/>
+    <path android:fillColor="#426943" android:pathData="M40,60 C44,55 48,54 52,55 C50,59 47,61 42,63 Z M54,64 C59,57 64,55 69,56 C67,61 62,64 56,67 Z M68,66 C73,59 78,58 83,60 C80,65 75,68 70,69 Z M35,68 C38,63 42,62 46,63 C43,67 40,69 36,70 Z"/>
+    <path android:fillColor="#A9B967" android:pathData="M41,60 C45,57 47,56 50,56 C47,59 45,60 42,61 Z M57,63 C61,59 64,58 67,58 C64,61 61,63 58,64 Z M71,66 C75,62 78,61 81,61 C78,64 75,66 72,67 Z"/>
+    <!-- toasted garlic -->
+    <path android:fillColor="#F0D5A0" android:pathData="M44,57 C47,54 51,55 52,58 C49,60 46,60 44,57 Z M73,71 C76,68 80,69 81,72 C78,74 75,74 73,71 Z M59,54 C61,52 64,53 65,55 C63,57 61,57 59,54 Z"/>
+    <path android:fillColor="#BDAE92" android:pathData="M31,80 C32,79 34,79 34,80 C34,82 31,82 31,80 Z M86,75 C87,74 89,74 89,75 C89,77 86,77 86,75 Z M43,87 C44,86 46,86 46,87 C46,89 43,89 43,87 Z"/>
+</vector>

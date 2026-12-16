@@ -112,6 +112,7 @@ class NotebookScreenTest {
         saveFromHome("thit-kho-trung", "canh-rau-ngot")
         remove("thit-kho-trung")
         remove("canh-rau-ngot")
+        compose.onNodeWithTag("notebook_empty").assertExists()
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("save_thit-kho-trung"))
         compose.onNodeWithTag("save_thit-kho-trung").performClick()

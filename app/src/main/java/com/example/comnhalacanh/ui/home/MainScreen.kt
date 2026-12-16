@@ -14,11 +14,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +26,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.data.GuestKitchen
+import com.example.comnhalacanh.ui.fridge.*
 import com.example.comnhalacanh.ui.ai.AiChatScreen
 import com.example.comnhalacanh.ui.ai.rememberAiConversation
 import com.example.comnhalacanh.ui.components.RecipeRow
@@ -35,18 +36,33 @@ import com.example.comnhalacanh.ui.discover.RecipeFilters
 import com.example.comnhalacanh.ui.notebook.NotebookScreen
 import com.example.comnhalacanh.ui.profile.ProfileScreen
 import com.example.comnhalacanh.ui.profile.TasteEditorScreen
-import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
+import com.example.comnhalacanh.ui.recipe.SampleRecipeDetails
 import com.example.comnhalacanh.ui.theme.*
+
+private enum class FridgeRoute { Edit, Suggestions }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MainScreen(onSignIn: () -> Unit = {}) {
+fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn: () -> Unit = {}) {
     val focus = LocalFocusManager.current
+    val resources = LocalResources.current
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
-    // Prototype state survives configuration changes, but is not durable account storage.
-    var savedIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    var tastes by rememberSaveable(stateSaver = TastePreferences.Saver) { mutableStateOf(TastePreferences()) }
+    var kitchen by rememberSaveable(stateSaver = GuestKitchen.StateSaver) { mutableStateOf(GuestKitchen.load(preferences)) }
+    fun updateKitchen(next: GuestKitchen) {
+        kitchen = next
+        next.persist(preferences)
+    }
+    val savedIds = kitchen.savedIds
+    val tastes = kitchen.tastes
+    var fridge by rememberSaveable { mutableStateOf<FridgeRoute?>(null) }
+    val suggestions = remember(kitchen.items, kitchen.servings, kitchen.maxMinutes, tastes) {
+        sampleSuggestions(kitchen.items, kitchen.servings, kitchen.maxMinutes, tastes)
+    }
+    val resultsList = rememberLazyListState()
+    var chatRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chatServings by rememberSaveable { mutableIntStateOf(1) }
+    var returnToDish by rememberSaveable { mutableStateOf(false) }
     var tasteEditor by rememberSaveable { mutableStateOf(false) }
     var showAi by rememberSaveable { mutableStateOf(false) }
     val conversation = rememberAiConversation()
@@ -67,17 +83,23 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
     BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipe == null) { tab = MainTab.Home }
-    BackHandler(enabled = showAi && selectedRecipe == null) { showAi = false }
+    fun closeChat() {
+        showAi = false
+        if (returnToDish) selectedRecipeId = chatRecipeId
+        if (chatRecipeId == null) returnToDish = false
+    }
+    BackHandler(enabled = showAi && selectedRecipe == null, onBack = ::closeChat)
 
     fun toggleSaved(recipe: HomeRecipe) {
-        savedIds = if (recipe.id in savedIds) savedIds - recipe.id else savedIds + recipe.id
+        val current = kitchen.savedIds
+        updateKitchen(kitchen.copy(savedIds = if (recipe.id in current) current - recipe.id else current + recipe.id))
         // A later explicit action on this recipe takes precedence over an older undo.
         pendingUndoIds = pendingUndoIds - recipe.id
     }
 
     fun removeFromNotebook(recipe: HomeRecipe) {
-        if (recipe.id in savedIds) {
-            savedIds = savedIds - recipe.id
+        if (recipe.id in kitchen.savedIds) {
+            updateKitchen(kitchen.copy(savedIds = kitchen.savedIds - recipe.id))
             pendingUndoIds = (pendingUndoIds + recipe.id).distinct()
         }
     }
@@ -91,7 +113,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         if (batch.isNotEmpty()) {
             val result = snackbar.showSnackbar(undoMessage, undoLabel, withDismissAction = true, duration = SnackbarDuration.Long)
             if (pendingUndoIds == batch) {
-                if (result == SnackbarResult.ActionPerformed) savedIds = (savedIds + batch).distinct()
+                if (result == SnackbarResult.ActionPerformed) {
+                    updateKitchen(kitchen.copy(savedIds = (kitchen.savedIds + batch).distinct()))
+                }
                 pendingUndoIds = emptyList()
             }
         }
@@ -110,7 +134,7 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
     if (tasteEditor) {
         TasteEditorScreen(
             initialValue = tastes,
-            onSave = { tastes = it; tasteEditor = false },
+            onSave = { updateKitchen(kitchen.copy(tastes = it)); tasteEditor = false },
             onBack = { tasteEditor = false },
             snackbarHost = undoHost,
         )
@@ -123,10 +147,52 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                 recipe = selectedRecipe,
                 saved = selectedRecipe.id in savedIds,
                 onSave = { toggleSaved(selectedRecipe) },
-                onBack = { selectedRecipeId = null },
+                onBack = {
+                    selectedRecipeId = null
+                    if (!showAi) returnToDish = false
+                },
                 snackbarHost = undoHost,
+                pantry = kitchen.items,
+                initialServings = when {
+                    chatRecipeId == selectedRecipe.id && (showAi || returnToDish) -> chatServings
+                    showAi || fridge == FridgeRoute.Suggestions || kitchen.items.isNotEmpty() -> kitchen.servings
+                    else -> SampleRecipeDetails[selectedRecipe.id]?.servings ?: 1
+                },
+                onAskAi = { count ->
+                    val previousStarter = HomeRecipes.find { it.id == chatRecipeId }?.let {
+                        resources.getString(R.string.kitchen_ask, resources.getString(it.title), chatServings)
+                    }
+                    returnToDish = returnToDish || !showAi
+                    chatRecipeId = selectedRecipe.id
+                    chatServings = count
+                    if (conversation.draft.isBlank() || conversation.draft == previousStarter) {
+                        conversation.edit(resources.getString(R.string.kitchen_ask, resources.getString(selectedRecipe.title), count))
+                    }
+                    selectedRecipeId = null
+                    showAi = true
+                },
             )
         }
+        return
+    }
+
+    if (!showAi && fridge == FridgeRoute.Edit) {
+        FridgeScreen(
+            items = kitchen.items, servings = kitchen.servings, maxMinutes = kitchen.maxMinutes,
+            onItemsChange = { updateKitchen(kitchen.copy(items = it)) },
+            onServingsChange = { updateKitchen(kitchen.copy(servings = it)) },
+            onMaxMinutesChange = { updateKitchen(kitchen.copy(maxMinutes = it)) },
+            onSuggest = {
+                resultsList.requestScrollToItem(0)
+                fridge = FridgeRoute.Suggestions
+            },
+            onBack = { fridge = null },
+        )
+        return
+    }
+    if (!showAi && fridge == FridgeRoute.Suggestions) {
+        SuggestionScreen(kitchen, suggestions, resultsList, ::toggleSaved,
+            onOpen = { selectedRecipeId = it.id }, onBack = { fridge = FridgeRoute.Edit })
         return
     }
 
@@ -135,7 +201,13 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
         snackbarHost = undoHost,
         bottomBar = {
             if (!showAi || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                MainBottomBar(selectedTab = tab, onSelect = { focus.clearFocus(); showAi = false; tab = it }, onOpenAi = { focus.clearFocus(); showAi = true }, aiSelected = showAi)
+                MainBottomBar(selectedTab = tab, onSelect = {
+                    focus.clearFocus()
+                    showAi = false
+                    returnToDish = false
+                    fridge = null
+                    tab = it
+                }, onOpenAi = { focus.clearFocus(); showAi = true }, aiSelected = showAi)
             }
         },
     ) { insets ->
@@ -148,7 +220,11 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
             }
             if (showAi) {
                 aiScreenState.SaveableStateProvider("chat") {
-                    AiChatScreen(conversation, aiList, savedIds, ::toggleSaved, { selectedRecipeId = it.id }, { showAi = false })
+                    AiChatScreen(
+                        conversation, aiList, savedIds, ::toggleSaved, { selectedRecipeId = it.id }, ::closeChat,
+                        kitchen = kitchen, contextRecipe = HomeRecipes.find { it.id == chatRecipeId },
+                        contextServings = chatServings, onClearRecipe = { chatRecipeId = null },
+                    )
                 }
             } else if (tab == MainTab.Discover) {
                 DiscoverScreen(
@@ -207,7 +283,9 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                                     }
                                 }
                             }
-                            item("hero") { HomeHero(onExplore = { tab = MainTab.Discover }) }
+                            item("hero") {
+                                HomeHero(kitchen, onFridge = { fridge = FridgeRoute.Edit }, onExplore = { tab = MainTab.Discover })
+                            }
                             item("taste") {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
@@ -233,13 +311,22 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
                             }
                             item("section") {
                                 Column {
-                                    Text(stringResource(R.string.home_sample_label), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                    SectionTitle(R.string.home_suggestions, R.string.home_see_all) { tab = MainTab.Discover }
-                                    Text(stringResource(R.string.home_suggestions_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                    val general = kitchen.items.isEmpty()
+                                    SectionTitle(if (general) R.string.home_suggestions else R.string.kitchen_matches, R.string.home_see_all) {
+                                        if (general) tab = MainTab.Discover else fridge = FridgeRoute.Suggestions
+                                    }
+                                    Text(stringResource(R.string.kitchen_samples), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                 }
                             }
-                            items(HomeRecipes.take(3), key = { it.id }) { recipe ->
-                                RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
+                            if (suggestions.isEmpty()) item {
+                                Text(stringResource(R.string.kitchen_no_results), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            items(suggestions.take(3), key = { it.recipe.id }) { match ->
+                                val recipe = match.recipe
+                                RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id },
+                                    footer = if (kitchen.items.isEmpty()) null else {
+                                        { MatchSummary(match, kitchen.servings, compact = true) }
+                                    })
                             }
                             item("note") {
                                 Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
@@ -263,25 +350,42 @@ fun MainScreen(onSignIn: () -> Unit = {}) {
 }
 
 @Composable
-private fun HomeHero(onExplore: () -> Unit) {
+private fun HomeHero(kitchen: GuestKitchen, onFridge: () -> Unit, onExplore: () -> Unit) {
+    val empty = kitchen.items.isEmpty()
+    val names = kitchen.items.mapNotNull { item -> Ingredients.find { it.id == item.ingredientId }?.name }
     Surface(color = OrganicPeach, shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.fillMaxWidth().padding(24.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.home_eyebrow), style = MaterialTheme.typography.labelSmall, color = BrandTerracotta)
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.kitchen_home_title), style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        if (empty) stringResource(R.string.kitchen_empty)
+                        else stringResource(R.string.kitchen_stock, kitchen.items.size, kitchen.servings),
+                        style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
+                    )
                 }
-                Image(painterResource(R.drawable.logo), null, contentScale = ContentScale.Fit, modifier = Modifier.size(96.dp).clip(CircleShape))
+                if (LocalDensity.current.fontScale <= 1.5f) {
+                    Image(painterResource(R.drawable.kitchen_fridge), null, modifier = Modifier.fillMaxWidth(0.38f).widthIn(max = 145.dp))
+                }
             }
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.home_hero_title), style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.home_hero_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = onExplore, shape = MaterialTheme.shapes.extraLarge, contentPadding = PaddingValues(20.dp, 14.dp)) {
-                Text(stringResource(R.string.home_hero_action), modifier = Modifier.weight(1f, fill = false))
+            if (names.isNotEmpty()) {
+                val preview = names.take(3).joinToString().replaceFirstChar { it.uppercase() }
+                Text(
+                    if (names.size > 3) stringResource(R.string.kitchen_more, preview, names.size - 3) else preview,
+                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onFridge, shape = MaterialTheme.shapes.extraLarge, contentPadding = PaddingValues(16.dp, 14.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_fridge"),
+            ) {
+                Text(stringResource(if (empty) R.string.kitchen_add else R.string.kitchen_edit), modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(12.dp))
                 Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.size(20.dp))
+            }
+            TextButton(onClick = onExplore, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.home_hero_action), color = TextCocoa)
             }
         }
     }

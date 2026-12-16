@@ -1,6 +1,7 @@
 package com.example.comnhalacanh.ui.home
 
 import androidx.annotation.StringRes
+import androidx.annotation.DrawableRes
 import com.example.comnhalacanh.R
 import java.text.Normalizer
 
@@ -20,6 +21,16 @@ val HomeRecipes = listOf(
     HomeRecipe("rau-muong", R.string.recipe_greens, R.string.recipe_greens_description, 15, R.string.discover_vegetable, "rau muống tỏi"),
     HomeRecipe("dau-hu", R.string.recipe_tofu, R.string.recipe_tofu_description, 20, R.string.discover_vegetable, "đậu hũ cà chua"),
 )
+
+@get:DrawableRes
+val HomeRecipe.artwork: Int
+    get() = when (id) {
+        "thit-kho-trung" -> R.drawable.dish_pork
+        "canh-rau-ngot" -> R.drawable.dish_soup
+        "rau-muong" -> R.drawable.dish_greens
+        "dau-hu" -> R.drawable.dish_tofu
+        else -> R.drawable.ic_bowl
+    }
 
 fun normalizeSearch(value: String): String = Normalizer.normalize(value.trim().lowercase(java.util.Locale.ROOT), Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "").replace('đ', 'd')

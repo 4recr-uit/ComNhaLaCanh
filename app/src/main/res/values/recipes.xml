@@ -3,14 +3,10 @@
     <string name="detail_back">Quay lại danh sách món</string>
     <string name="detail_title">Công thức bếp nhà</string>
     <string name="detail_sample">CÔNG THỨC MẪU</string>
-    <string name="detail_artwork">Chút cảm hứng từ bếp nhà</string>
-    <string name="detail_no_photo">Ảnh món ăn đang được bổ sung</string>
     <string name="detail_category">%1$s · Cơm nhà Việt</string>
-    <string name="detail_servings">%1$d người</string>
     <string name="detail_ingredients">Nguyên liệu</string>
     <string name="detail_steps">Cách làm</string>
     <string name="detail_tips">Mẹo hay</string>
-    <string name="detail_prepare">Chuẩn bị cho %1$d người</string>
     <string name="detail_step_number">Bước %1$d</string>
     <string name="detail_steps_intro">Chậm một chút, ngon thêm một chút.</string>
     <string name="detail_view_steps">Xem cách làm</string>

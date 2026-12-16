@@ -42,10 +42,6 @@
     <string name="guest_explore">Khám phá trước</string>
     <string name="home_greeting">Chào bạn!</string>
     <string name="home_question">Hôm nay nấu gì cho ngon?</string>
-    <string name="home_eyebrow">CHUYỆN BẾP NHÀ</string>
-    <string name="home_hero_title">Một bữa cơm ngon,
-một ngày ấm lòng.</string>
-    <string name="home_hero_body">Ghé bếp tìm vài món quen, cùng giữ lại hương vị của nhà.</string>
     <string name="home_hero_action">Tìm món hôm nay</string>
     <string name="home_taste_title">Khẩu vị của bạn</string>
     <string name="home_taste_empty">Bữa cơm ngon bắt đầu từ vị bạn thích.</string>
@@ -53,11 +49,9 @@ một ngày ấm lòng.</string>
     <string name="home_taste_action">Chọn khẩu vị</string>
     <string name="home_taste_edit">Chỉnh sửa</string>
     <string name="home_suggestions">Món ngon mỗi ngày</string>
-    <string name="home_suggestions_body">Vài món quen, thêm cảm hứng vào bếp.</string>
     <string name="home_see_all">Xem thêm</string>
     <string name="home_note_title">Chút thương trong căn bếp</string>
     <string name="home_note_body">Không cần cầu kỳ. Một món bạn thích, một bát cơm nóng — vậy cũng đủ thành một bữa cơm nhà.</string>
-    <string name="home_sample_label">Gợi ý minh họa</string>
     <string name="discover_title">Khám phá công thức</string>
     <string name="discover_intro">Bắt đầu từ những món quen trong căn bếp Việt.</string>
     <string name="discover_search">Tìm món ăn, nguyên liệu</string>
@@ -93,5 +87,5 @@ một ngày ấm lòng.</string>
     <string name="profile_title">Góc nhỏ của bạn</string>
     <string name="profile_about">Về Cơm Nhà Lá Cành</string>
     <string name="profile_about_body">Một cuốn sổ tay nấu ăn mang cảm hứng từ bữa cơm Việt. Mỗi khẩu vị, một công thức riêng.</string>
-    <string name="profile_local_notice">Bản trải nghiệm dùng dữ liệu mẫu. Khẩu vị và món đã lưu chưa được lưu lâu dài hoặc đồng bộ tài khoản.</string>
+    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Bản thử dùng bốn công thức mẫu và chưa đồng bộ tài khoản.</string>
 </resources>
