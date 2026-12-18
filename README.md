@@ -40,6 +40,25 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 Ứng dụng chạy ngoại tuyến. Xác thực, API Go và model Qwen chưa được tích hợp.
 
+### Nền tảng xác thực email — mốc 1 và 2
+
+Đã có `data/auth` (DTO, policy, AuthApi, AuthRepository/RemoteAuthRepository),
+`data/network` (Retrofit/OkHttp, Moshi, lỗi có cấu trúc) và `AuthUiState` cho luồng email.
+Validation đăng ký dùng mật khẩu 15–128 Unicode code point, thống nhất với Go.
+HTTP client không log credential, tự retry POST hoặc đi theo redirect.
+
+Các lớp này được kiểm thử bằng MockWebServer; **chưa nối nút đăng ký/đăng nhập với server**.
+Giao diện vẫn ghi rõ bản xem trước. Màn xác minh email, ViewModel, TokenStore,
+SessionManager và điều hướng tài khoản thuộc các mốc sau.
+
+Debug dùng `http://10.0.2.2:8080/`; cleartext chỉ được phép trên các địa chỉ local
+trong cấu hình debug. Release yêu cầu HTTPS và chưa cấu hình host; khởi tạo API client
+khi URL còn trống sẽ bị từ chối. Không có token hoặc secret trong BuildConfig.
+
+Fixture contract độc lập trong `app/src/test/resources/contracts/` phải khớp bản chuẩn
+ở repo backend `contracts/`. Chạy script backend `scripts/validate_auth_contract.py`
+với `--android ../ComNhaLaCanh` để kiểm tra cả OpenAPI và sự đồng nhất giữa hai repo.
+
 ## Thiết kế trải nghiệm
 
 Phong cách **Warm Organic Minimalism** thể hiện qua nền kem, nâu đất, điểm nhấn cam và xanh olive. Hình khối bo tròn, bố cục thoáng và phân cấp nội dung rõ ràng tạo cảm giác ấm cúng như một cuốn sổ tay nấu ăn.

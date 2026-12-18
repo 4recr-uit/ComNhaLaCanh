@@ -23,7 +23,7 @@ class AuthValidationTest {
     }
 
     @Test
-    fun registrationRequiresNameEightCharactersAndMatchingConfirmation() {
+    fun registrationRequiresNameFifteenCharactersAndMatchingConfirmation() {
         val errors = validateAuthForm(AuthMode.Register, name = "  ", email = "ban@example.com", password = "123", confirmation = "456")
         assertEquals(AuthError.RequiredName, errors[AuthField.Name])
         assertEquals(AuthError.ShortPassword, errors[AuthField.Password])
@@ -33,7 +33,7 @@ class AuthValidationTest {
     @Test
     fun validVietnameseNameAndPasswordAreAccepted() {
         assertTrue(
-            validateAuthForm(AuthMode.Register, name = "Nguyễn Hà", email = "ha+comnha@example.com", password = "bepnha24", confirmation = "bepnha24").isEmpty(),
+            validateAuthForm(AuthMode.Register, name = "Nguyễn Hà", email = "ha+comnha@example.com", password = "bep nha cua chung ta", confirmation = "bep nha cua chung ta").isEmpty(),
         )
     }
 
