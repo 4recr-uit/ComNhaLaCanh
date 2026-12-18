@@ -8,9 +8,9 @@
     <string name="kitchen_add">Thêm nguyên liệu</string>
     <string name="kitchen_edit">Mở tủ lạnh</string>
     <string name="kitchen_matches">Món từ tủ lạnh</string>
-    <string name="kitchen_samples">Gợi ý từ 4 công thức mẫu</string>
+    <string name="kitchen_samples">Đối sánh theo nguyên liệu bạn đang có</string>
     <string name="kitchen_results">Gợi ý cho %1$d người</string>
-    <string name="kitchen_general">Tủ lạnh còn trống. Bạn có thể xem các món mẫu hoặc thêm nguyên liệu để biết món nào nấu được ngay.</string>
+    <string name="kitchen_general">Tủ lạnh còn trống. Bạn có thể xem các món gợi ý hoặc thêm nguyên liệu để biết món nào nấu được ngay.</string>
     <string name="kitchen_limit">Nấu trong %1$d phút trở lại</string>
     <string name="kitchen_no_results">Thử tăng thời gian nấu hoặc chỉnh khẩu vị để xem thêm món.</string>
     <string name="kitchen_ready">Nấu ngay</string>

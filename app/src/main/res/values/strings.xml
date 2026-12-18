@@ -87,5 +87,10 @@
     <string name="profile_title">Góc nhỏ của bạn</string>
     <string name="profile_about">Về Cơm Nhà Lá Cành</string>
     <string name="profile_about_body">Một cuốn sổ tay nấu ăn mang cảm hứng từ bữa cơm Việt. Mỗi khẩu vị, một công thức riêng.</string>
-    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Bản thử dùng bốn công thức mẫu và chưa đồng bộ tài khoản.</string>
+    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Khi tìm món, xem công thức hoặc dùng Bếp AI, nguyên liệu đã chọn, số khẩu phần, khẩu vị và câu hỏi được gửi tới máy chủ Cơm Nhà Lá Cành để xử lý.</string>
+    <string name="common_retry">Thử lại</string>
+    <string name="common_loading">Đang tải…</string>
+    <string name="common_cached_notice">Đang hiển thị dữ liệu đã lưu trên máy (ngoại tuyến).</string>
+    <string name="home_suggestions_subtitle">Gợi ý từ kho công thức Cơm Nhà Lá Cành</string>
+    <string name="home_loading">Đang tìm món phù hợp…</string>
 </resources>

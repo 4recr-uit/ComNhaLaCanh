@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -28,33 +27,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.components.CacheNoticeBanner
+import com.example.comnhalacanh.ui.components.InlineErrorCard
+import com.example.comnhalacanh.ui.components.InlineLoadingCard
 import com.example.comnhalacanh.ui.components.RecipeRow
-import com.example.comnhalacanh.ui.discover.RecipeFilters
-import com.example.comnhalacanh.ui.discover.SearchableRecipe
-import com.example.comnhalacanh.ui.discover.searchRecipes
-import com.example.comnhalacanh.ui.home.HomeRecipe
-import com.example.comnhalacanh.ui.home.HomeRecipes
-import com.example.comnhalacanh.ui.recipe.SampleRecipeDetails
 import com.example.comnhalacanh.ui.theme.*
 
 @Composable
 fun NotebookScreen(
-    query: String,
+    uiState: NotebookUiState,
     savedIds: List<String>,
     listState: LazyListState,
     onQueryChange: (String) -> Unit,
-    onRemove: (HomeRecipe) -> Unit,
-    onOpen: (HomeRecipe) -> Unit,
+    onRetry: () -> Unit,
+    onRemove: (RecipeSummary) -> Unit,
+    onRemoveMissingId: (String) -> Unit,
+    onOpen: (RecipeSummary) -> Unit,
     onExplore: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    val savedRecipes = HomeRecipes.filter { it.id in savedIds }
-    val searchable = savedRecipes.map { recipe ->
-        val ingredients = SampleRecipeDetails[recipe.id]?.let { stringArrayResource(it.ingredients).joinToString(" ") }.orEmpty()
-        SearchableRecipe(recipe, stringResource(recipe.title) + " " + recipe.searchIngredients + " " + ingredients)
-    }
-    val results = searchRecipes(searchable, query, RecipeFilters(), savedIds)
+    val query = uiState.query
+    val savedRecipes = uiState.savedRecipes
+    val results = uiState.filteredRecipes
+    val totalSavedCount = savedIds.size
+
     LazyColumn(
         state = listState,
         modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().imePadding().testTag("main_list"),
@@ -70,36 +68,47 @@ fun NotebookScreen(
         }
         item("summary") {
             Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Icon(painterResource(R.drawable.ic_book), null, tint = TextCocoa, modifier = Modifier.size(24.dp))
                     Text(
-                        pluralStringResource(R.plurals.notebook_saved_count, savedRecipes.size, savedRecipes.size),
+                        pluralStringResource(R.plurals.notebook_saved_count, totalSavedCount, totalSavedCount),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f).testTag("notebook_count").semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
         }
-        if (savedRecipes.isNotEmpty() || query.isNotEmpty()) {
+        if (savedIds.isNotEmpty() || query.isNotEmpty()) {
             item("search") {
                 OutlinedTextField(
-                    value = query, onValueChange = onQueryChange,
+                    value = query,
+                    onValueChange = onQueryChange,
                     label = { Text(stringResource(R.string.notebook_search)) },
                     supportingText = { Text(stringResource(R.string.notebook_search_hint)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     trailingIcon = if (query.isNotEmpty()) {
-                        { IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag("notebook_clear_query")) {
-                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.notebook_clear_search))
-                        } }
+                        {
+                            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag("notebook_clear_query")) {
+                                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.notebook_clear_search))
+                            }
+                        }
                     } else null,
-                    singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.extraLarge,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().testTag("notebook_search"),
                 )
             }
         }
-        if (savedRecipes.isEmpty()) {
+        if (uiState.isFromCache) {
+            item("cache_banner") { CacheNoticeBanner() }
+        }
+        if (savedIds.isEmpty()) {
             item("empty") {
                 NotebookEmptyPanel(
                     title = stringResource(R.string.notebook_empty),
@@ -109,15 +118,26 @@ fun NotebookScreen(
                     onAction = { focus.clearFocus(); onExplore() },
                 )
             }
+        } else if (uiState.isLoading && savedRecipes.isEmpty()) {
+            item("loading") { InlineLoadingCard(stringResource(R.string.common_loading)) }
+        } else if (uiState.error != null && savedRecipes.isEmpty()) {
+            item("error") {
+                InlineErrorCard(
+                    message = uiState.error.userMessage,
+                    onRetry = if (uiState.error.retryable) onRetry else null,
+                    retryTag = "notebook_retry",
+                )
+            }
         } else {
             if (query.isNotBlank()) item("results") {
                 Text(
                     stringResource(R.string.notebook_results, results.size, savedRecipes.size),
-                    color = TextSecondary, style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.testTag("notebook_results").semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            if (results.isEmpty()) item("no_matches") {
+            if (results.isEmpty() && savedRecipes.isNotEmpty()) item("no_matches") {
                 NotebookEmptyPanel(
                     title = stringResource(R.string.notebook_no_matches),
                     body = stringResource(R.string.notebook_no_matches_body),
@@ -127,7 +147,33 @@ fun NotebookScreen(
                 )
             }
             items(results, key = { it.id }) { recipe ->
-                RecipeRow(recipe, saved = true, onSave = { focus.clearFocus(); onRemove(recipe) }, onOpen = { focus.clearFocus(); onOpen(recipe) })
+                RecipeRow(
+                    recipe = recipe,
+                    saved = true,
+                    onSave = { focus.clearFocus(); onRemove(recipe) },
+                    onOpen = { focus.clearFocus(); onOpen(recipe) },
+                )
+            }
+            if (uiState.missingIds.isNotEmpty()) {
+                item("missing_recipes") {
+                    Surface(color = OrganicPeach, shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.notebook_missing_recipes), style = MaterialTheme.typography.labelMedium)
+                            uiState.missingIds.forEach { missingId ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(missingId, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { onRemoveMissingId(missingId) }) {
+                                        Text(stringResource(R.string.notebook_remove_missing))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         item("notice") {
@@ -138,8 +184,16 @@ fun NotebookScreen(
 
 @Composable
 private fun NotebookEmptyPanel(title: String, body: String, action: String, noMatches: Boolean, onAction: () -> Unit) {
-    Surface(color = OrganicPeach, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.testTag(if (noMatches) "notebook_no_matches" else "notebook_empty")) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Surface(
+        color = OrganicPeach,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.testTag(if (noMatches) "notebook_no_matches" else "notebook_empty"),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Box(Modifier.size(72.dp).background(BackgroundCream, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(if (noMatches) R.drawable.ic_search else R.drawable.ic_book), null, modifier = Modifier.size(32.dp), tint = BrandTerracotta)
             }
@@ -151,14 +205,19 @@ private fun NotebookEmptyPanel(title: String, body: String, action: String, noMa
 }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
-@Preview(name = "Notebook large text", showBackground = true, widthDp = 320, heightDp = 800, fontScale = 2f)
-@Composable
-private fun NotebookPreview() {
-    ComNhaLaCanhTheme { NotebookScreen("", HomeRecipes.take(2).map { it.id }, rememberLazyListState(), {}, {}, {}, {}) }
-}
-
-@Preview(name = "Empty notebook", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
 private fun EmptyNotebookPreview() {
-    ComNhaLaCanhTheme { NotebookScreen("", emptyList(), rememberLazyListState(), {}, {}, {}, {}) }
+    ComNhaLaCanhTheme {
+        NotebookScreen(
+            uiState = NotebookUiState(),
+            savedIds = emptyList(),
+            listState = rememberLazyListState(),
+            onQueryChange = {},
+            onRetry = {},
+            onRemove = {},
+            onRemoveMissingId = {},
+            onOpen = {},
+            onExplore = {},
+        )
+    }
 }

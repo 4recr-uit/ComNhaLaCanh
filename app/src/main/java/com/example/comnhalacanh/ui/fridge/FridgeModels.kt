@@ -1,8 +1,17 @@
 package com.example.comnhalacanh.ui.fridge
 
 import com.example.comnhalacanh.ui.home.HomeRecipe
+import kotlinx.serialization.Serializable
 
-data class PantryItem(val ingredientId: String, val quantity: Double?, val unit: String)
+@Serializable
+data class PantryItem(
+    val ingredientId: String,
+    val quantity: Double?,
+    val unit: String,
+    val displayName: String? = null,
+    val stateLabel: String? = null,
+    val supportedUnits: List<String> = emptyList(),
+)
 
 data class Ingredient(val id: String, val name: String, val units: List<String>, val aliases: List<String>)
 

@@ -1,70 +1,95 @@
 package com.example.comnhalacanh.ui.fridge
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
-import com.example.comnhalacanh.ui.home.normalizeSearch
+import com.example.comnhalacanh.data.mapper.UnitMapper
+import com.example.comnhalacanh.domain.model.IngredientCatalogItem
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.components.CacheNoticeBanner
+import com.example.comnhalacanh.ui.components.InlineErrorCard
+import com.example.comnhalacanh.ui.components.InlineLoadingCard
 import com.example.comnhalacanh.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FridgeScreen(
-    items: List<PantryItem>, servings: Int, maxMinutes: Int,
-    onItemsChange: (List<PantryItem>) -> Unit, onServingsChange: (Int) -> Unit,
-    onMaxMinutesChange: (Int) -> Unit, onSuggest: () -> Unit, onBack: () -> Unit,
+    items: List<PantryItem>,
+    servings: Int,
+    maxMinutes: Int,
+    uiState: FridgeUiState,
+    onSearchQueryChange: (String) -> Unit,
+    onRetrySearch: () -> Unit,
+    onItemsChange: (List<PantryItem>) -> Unit,
+    onServingsChange: (Int) -> Unit,
+    onMaxMinutesChange: (Int) -> Unit,
+    onSuggest: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var editingIngredient by remember { mutableStateOf<IngredientCatalogItem?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val editing = editingId?.let { id -> Ingredients.firstOrNull { it.id == id } }
     BackHandler(onBack = onBack)
 
-    val matches = remember(query) {
-        val terms = normalizeSearch(query).split(Regex("\\s+")).filter(String::isNotBlank)
-        if (terms.isEmpty()) emptyList() else Ingredients.filter { ingredient ->
-            val searchable = normalizeSearch("${ingredient.name} ${ingredient.aliases.joinToString(" ")}")
-            terms.all(searchable::contains)
-        }.take(6)
-    }
-    fun editIngredient(ingredient: Ingredient) {
+    val resolvedEditing = editingIngredient
+        ?: editingId?.let { id ->
+            uiState.catalogById[id]
+                ?: items.firstOrNull { it.ingredientId == id }?.let { pantry ->
+                    IngredientCatalogItem(
+                        id = pantry.ingredientId,
+                        name = pantry.displayName ?: pantry.ingredientId,
+                        stateLabel = pantry.stateLabel.orEmpty(),
+                        defaultUnit = pantry.unit.ifBlank { "g" },
+                        supportedUnits = pantry.supportedUnits.ifEmpty {
+                            listOfNotNull(pantry.unit.takeIf { it.isNotBlank() }, "g").distinct()
+                        },
+                    )
+                }
+        }
+
+    fun editIngredient(ingredient: IngredientCatalogItem) {
         focusManager.clearFocus()
         keyboard?.hide()
+        editingIngredient = ingredient
         editingId = ingredient.id
     }
 
-    if (editing != null) {
+    if (resolvedEditing != null) {
         IngredientDialog(
-            ingredient = editing,
-            existing = items.firstOrNull { it.ingredientId == editing.id },
-            onDismiss = { editingId = null },
+            ingredient = resolvedEditing,
+            existing = items.firstOrNull { it.ingredientId == resolvedEditing.id },
+            onDismiss = {
+                editingIngredient = null
+                editingId = null
+            },
             onSave = { updated ->
                 val index = items.indexOfFirst { it.ingredientId == updated.ingredientId }
                 onItemsChange(if (index < 0) items + updated else items.toMutableList().apply { set(index, updated) })
+                editingIngredient = null
                 editingId = null
-                query = ""
+                onSearchQueryChange("")
             },
         )
     }
@@ -105,53 +130,105 @@ fun FridgeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item("intro") {
-                Text(stringResource(R.string.fridge_intro), style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
-                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth())
+                Text(
+                    stringResource(R.string.fridge_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                )
             }
             item("search") {
                 OutlinedTextField(
-                    query, { query = it }, modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("fridge_add_search"),
+                    value = uiState.searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().testTag("fridge_add_search"),
                     label = { Text(stringResource(R.string.fridge_search_label)) },
                     placeholder = { Text(stringResource(R.string.fridge_search_hint)) },
-                    singleLine = true, shape = MaterialTheme.shapes.large,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                     trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.fridge_clear_search))
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.fridge_clear_search))
+                            }
                         }
                     },
                 )
             }
-            if (query.isBlank()) {
-                item("quick_suggestions") {
-                    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.fridge_quick_add), style = MaterialTheme.typography.labelMedium)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("pork-belly", "egg", "tomato", "water-spinach", "rau-ngot", "scallion").forEach { id ->
-                                val ingredient = Ingredients.first { it.id == id }
-                                AssistChip(
-                                    onClick = { editIngredient(ingredient) }, label = { Text(ingredient.name) },
-                                    modifier = Modifier.testTag("fridge_quick_$id"),
-                                )
+
+            when (val searchState = uiState.searchState) {
+                IngredientSearchState.Idle -> {
+                    item("quick_suggestions") {
+                        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(R.string.fridge_quick_add), style = MaterialTheme.typography.labelMedium)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                uiState.quickAddIngredients.forEach { ingredient ->
+                                    AssistChip(
+                                        onClick = { editIngredient(ingredient) },
+                                        label = { Text(ingredient.name) },
+                                        modifier = Modifier.testTag("fridge_quick_${ingredient.id}"),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                if (matches.isEmpty()) item {
-                    Text(stringResource(R.string.fridge_no_results), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                IngredientSearchState.Searching -> {
+                    item("searching") {
+                        InlineLoadingCard(
+                            message = stringResource(R.string.fridge_searching),
+                            modifier = Modifier.widthIn(max = 640.dp),
+                        )
+                    }
                 }
-                items(matches, key = { "option_" + it.id }) { ingredient ->
-                    val exists = items.any { it.ingredientId == ingredient.id }
-                    OutlinedButton(
-                        onClick = { editIngredient(ingredient) },
-                        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("fridge_add_${ingredient.id}"),
-                    ) {
-                        Text(ingredient.name, modifier = Modifier.weight(1f))
-                        Text(stringResource(if (exists) R.string.fridge_edit_short else R.string.fridge_add))
+                IngredientSearchState.Empty -> {
+                    item("search_empty") {
+                        Text(
+                            stringResource(R.string.fridge_no_results),
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                is IngredientSearchState.Error -> {
+                    item("search_error") {
+                        InlineErrorCard(
+                            message = searchState.error.userMessage,
+                            onRetry = if (searchState.error.retryable) onRetrySearch else null,
+                            modifier = Modifier.widthIn(max = 640.dp),
+                            retryTag = "fridge_search_retry",
+                        )
+                    }
+                }
+                is IngredientSearchState.Results -> {
+                    if (searchState.isFromCache) {
+                        item("search_cache_notice") {
+                            CacheNoticeBanner(modifier = Modifier.widthIn(max = 640.dp))
+                        }
+                    }
+                    items(searchState.items, key = { "option_" + it.id }) { ingredient ->
+                        val exists = items.any { it.ingredientId == ingredient.id }
+                        OutlinedButton(
+                            onClick = { editIngredient(ingredient) },
+                            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("fridge_add_${ingredient.id}"),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(ingredient.name)
+                                if (ingredient.stateLabel.isNotBlank()) {
+                                    Text(
+                                        ingredient.stateLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                            Text(stringResource(if (exists) R.string.fridge_edit_short else R.string.fridge_add))
+                        }
                     }
                 }
             }
+
             if (items.isEmpty()) {
                 item("empty") {
                     Surface(color = OrganicPeach, shape = MaterialTheme.shapes.extraLarge) {
@@ -163,30 +240,44 @@ fun FridgeScreen(
                 }
             } else {
                 item("heading") {
-                    Text(stringResource(R.string.fridge_items_heading), style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().semantics { heading() })
+                    Text(
+                        stringResource(R.string.fridge_items_heading),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().semantics { heading() },
+                    )
                 }
                 items(items, key = { it.ingredientId }) { pantry ->
-                    val ingredient = Ingredients.find { it.id == pantry.ingredientId } ?: return@items
-                    val editDescription = stringResource(R.string.fridge_edit, ingredient.name)
-                    val deleteDescription = stringResource(R.string.fridge_remove_item, ingredient.name)
+                    val catalogItem = uiState.catalogById[pantry.ingredientId]
+                    val displayName = catalogItem?.name ?: pantry.displayName ?: pantry.ingredientId
+                    val editDescription = stringResource(R.string.fridge_edit, displayName)
+                    val deleteDescription = stringResource(R.string.fridge_remove_item, displayName)
+                    val ingredientForEdit = catalogItem ?: IngredientCatalogItem(
+                        id = pantry.ingredientId,
+                        name = displayName,
+                        stateLabel = pantry.stateLabel.orEmpty(),
+                        defaultUnit = pantry.unit.ifBlank { "g" },
+                        supportedUnits = pantry.supportedUnits.ifEmpty {
+                            listOfNotNull(pantry.unit.takeIf { it.isNotBlank() }, "g").distinct()
+                        },
+                    )
                     Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
                         Row(
                             Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                                Text(ingredient.name.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
-                                val quantity = pantry.quantity?.let { "${formatQuantity(it)} ${pantry.unit}" }
-                                Text(quantity ?: stringResource(R.string.fridge_unknown), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text(displayName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
+                                val unitLabel = UnitMapper.toDisplayLabel(pantry.unit)
+                                val quantityText = pantry.quantity?.let { "${formatQuantity(it)} $unitLabel".trim() }
+                                Text(quantityText ?: stringResource(R.string.fridge_unknown), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             }
                             TextButton(
-                                onClick = { editIngredient(ingredient) },
-                                modifier = Modifier.testTag("fridge_edit_${ingredient.id}").semantics { contentDescription = editDescription },
+                                onClick = { editIngredient(ingredientForEdit) },
+                                modifier = Modifier.testTag("fridge_edit_${pantry.ingredientId}").semantics { contentDescription = editDescription },
                             ) { Text(stringResource(R.string.fridge_edit_short), color = TextCocoa) }
                             IconButton(
                                 onClick = { onItemsChange(items - pantry) },
-                                modifier = Modifier.testTag("fridge_delete_${ingredient.id}"),
+                                modifier = Modifier.testTag("fridge_delete_${pantry.ingredientId}"),
                             ) { Icon(painterResource(R.drawable.ic_close), deleteDescription, tint = TextSecondary) }
                         }
                     }
@@ -244,20 +335,59 @@ private fun ChoiceField(label: String, choices: List<String>, value: String, tag
 }
 
 @Composable
-private fun IngredientDialog(ingredient: Ingredient, existing: PantryItem?, onDismiss: () -> Unit, onSave: (PantryItem) -> Unit) {
+private fun IngredientDialog(
+    ingredient: IngredientCatalogItem,
+    existing: PantryItem?,
+    onDismiss: () -> Unit,
+    onSave: (PantryItem) -> Unit,
+) {
+    val unitCodes = remember(ingredient.id, existing?.unit) {
+        (ingredient.supportedUnits + listOfNotNull(existing?.unit?.takeIf { it.isNotBlank() }))
+            .map(UnitMapper::toCanonicalCode)
+            .filter(String::isNotBlank)
+            .distinct()
+            .ifEmpty { listOf("g") }
+    }
     var quantity by rememberSaveable(ingredient.id) { mutableStateOf(existing?.quantity?.let(::formatQuantity).orEmpty()) }
-    var unit by rememberSaveable(ingredient.id) { mutableStateOf(existing?.unit ?: ingredient.units.first()) }
+    var unitCode by rememberSaveable(ingredient.id) {
+        mutableStateOf(
+            existing?.unit?.let(UnitMapper::toCanonicalCode)?.takeIf { it in unitCodes }
+                ?: ingredient.defaultUnit.takeIf { it in unitCodes }
+                ?: unitCodes.first(),
+        )
+    }
     var invalid by rememberSaveable { mutableStateOf(false) }
     val format = remember { Regex("[0-9]{0,9}([.,][0-9]{0,2})?") }
     val title = if (existing == null) R.string.fridge_add_new else R.string.fridge_edit
     fun save() {
         val parsed = quantity.replace(',', '.').toDoubleOrNull()
         invalid = quantity.isNotEmpty() && (!format.matches(quantity) || parsed == null || parsed <= 0.0)
-        if (!invalid) onSave(PantryItem(ingredient.id, parsed, unit))
+        if (!invalid) {
+            onSave(
+                PantryItem(
+                    ingredientId = ingredient.id,
+                    quantity = parsed,
+                    unit = unitCode,
+                    displayName = ingredient.name,
+                    stateLabel = ingredient.stateLabel.takeIf { it.isNotBlank() },
+                    supportedUnits = unitCodes,
+                ),
+            )
+        }
     }
+    val unitLabels = unitCodes.map(UnitMapper::toDisplayLabel)
+    val selectedUnitLabel = UnitMapper.toDisplayLabel(unitCode)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title, ingredient.name), style = MaterialTheme.typography.titleMedium) },
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(title, ingredient.name), style = MaterialTheme.typography.titleMedium)
+                if (ingredient.stateLabel.isNotBlank()) {
+                    Text(ingredient.stateLabel, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+            }
+        },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -269,7 +399,10 @@ private fun IngredientDialog(ingredient: Ingredient, existing: PantryItem?, onDi
                     supportingText = { Text(stringResource(if (invalid) R.string.fridge_invalid_quantity else R.string.fridge_optional)) },
                     shape = MaterialTheme.shapes.large,
                 )
-                ChoiceField(stringResource(R.string.fridge_unit), ingredient.units, unit, "fridge_unit") { unit = it }
+                ChoiceField(stringResource(R.string.fridge_unit), unitLabels, selectedUnitLabel, "fridge_unit") { pickedLabel ->
+                    val idx = unitLabels.indexOf(pickedLabel)
+                    if (idx >= 0) unitCode = unitCodes[idx]
+                }
             }
         },
         confirmButton = {

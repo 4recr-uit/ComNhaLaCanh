@@ -14,7 +14,7 @@ import org.junit.Test
 class NotebookScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun start() { compose.setContent { ComNhaLaCanhTheme { MainScreen() } } }
+    private fun start() { compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } } }
 
     private fun saveFromHome(vararg ids: String) {
         ids.forEach { id ->
@@ -38,7 +38,7 @@ class NotebookScreenTest {
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action"))
         compose.onNodeWithTag("notebook_empty_action").performClick()
         compose.onNodeWithTag("tab_Discover").assertIsSelected()
-        compose.onNodeWithTag("result_count").assertTextEquals("4 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("5 công thức")
     }
 
     @Test fun searchOnlyMatchesSavedRecipesAndClearDoesNotRemoveBookmarks() {
@@ -93,7 +93,8 @@ class NotebookScreenTest {
 
     @Test fun pendingUndoAndSearchSurviveStateRestoration() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         saveFromHome("thit-kho-trung")
         compose.onNodeWithTag("notebook_search").performTextInput("thit")
         compose.onNodeWithTag("notebook_search").performImeAction()
@@ -125,7 +126,7 @@ class NotebookScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                ComNhaLaCanhTheme { MainScreen() }
+                ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) }
             }
         }
         saveFromHome("thit-kho-trung")
