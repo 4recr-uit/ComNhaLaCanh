@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
 import com.example.comnhalacanh.data.GuestKitchen
+import com.example.comnhalacanh.di.DefaultAppContainer
 import com.example.comnhalacanh.ui.AppRoot
 import com.example.comnhalacanh.ui.theme.BackgroundCream
 import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
@@ -20,6 +21,11 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(BackgroundCream.toArgb(), TextCocoa.toArgb()),
         )
         val preferences = getSharedPreferences(GuestKitchen.STORE, MODE_PRIVATE)
-        setContent { ComNhaLaCanhTheme { AppRoot(preferences) } }
+        val container = DefaultAppContainer.getInstance(applicationContext)
+        setContent {
+            ComNhaLaCanhTheme {
+                AppRoot(preferences = preferences, container = container)
+            }
+        }
     }
 }

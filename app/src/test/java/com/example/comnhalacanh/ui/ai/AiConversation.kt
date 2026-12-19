@@ -1,10 +1,10 @@
 package com.example.comnhalacanh.ui.ai
 
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.comnhalacanh.ui.home.normalizeSearch
-import kotlinx.coroutines.delay
 
 enum class AiTurnStatus { Pending, Complete, Unavailable }
 enum class DemoReplyKind { Meal, Ingredients, Tips, Unavailable }
@@ -14,7 +14,7 @@ data class AiTurn(
     val fallback: Boolean = false, val reply: DemoReply = sampleAiReply(prompt, fallback),
 )
 
-/** Deterministic local examples, not an AI inference or a personalized recommendation. */
+/** Deterministic local test fixtures, never shipped in production APK. */
 fun sampleAiReply(prompt: String, fallback: Boolean = false): DemoReply {
     val text = normalizeSearch(prompt)
     if (fallback || "hom nay" in text || "bua com" in text) {
@@ -62,34 +62,5 @@ class AiConversation(draft: String = "", turns: List<AiTurn> = emptyList(), next
     companion object {
         const val MAX_LENGTH = 500
         const val MAX_TURNS = 20
-        // Bounded saved state; prompts and answers are never sent over a network.
-        val Saver = listSaver<AiConversation, String>(
-            save = { state ->
-                listOf(state.draft, state.nextId.toString()) + state.turns.flatMap { turn ->
-                    listOf(turn.id.toString(), turn.prompt, turn.status.name, turn.fallback.toString(),
-                        turn.reply.kind.name, turn.reply.recipeIds.joinToString(","), turn.reply.text.orEmpty())
-                }
-            },
-            restore = { values ->
-                val turns = values.drop(2).chunked(7).map {
-                    val reply = DemoReply(DemoReplyKind.valueOf(it[4]), it[5].split(',').filter(String::isNotBlank), it[6].ifBlank { null })
-                    AiTurn(it[0].toInt(), it[1], AiTurnStatus.valueOf(it[2]), it[3].toBoolean(), reply)
-                }
-                AiConversation(values[0], turns, values[1].toInt())
-            },
-        )
     }
-}
-
-@Composable
-fun rememberAiConversation(): AiConversation {
-    val state = rememberSaveable(saver = AiConversation.Saver) { AiConversation() }
-    val pendingId = state.pending?.id
-    LaunchedEffect(pendingId) {
-        if (pendingId != null) {
-            delay(800) // Local preview of the replying state; no simulated network request.
-            state.finish(pendingId)
-        }
-    }
-    return state
 }

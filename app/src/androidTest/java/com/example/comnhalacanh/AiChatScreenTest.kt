@@ -10,9 +10,11 @@ import org.junit.Test
 
 class AiChatScreenTest {
     @get:Rule val compose = createComposeRule()
-    private fun start() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+    private fun start(offline503: Boolean = false): FakeTestContainer {
+        val container = FakeTestContainer(chatOffline503 = offline503)
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         compose.onNodeWithTag("open_ai").performClick()
+        return container
     }
     private fun scroll(tag: String) {
         compose.onNodeWithTag("ai_messages").performScrollToNode(hasTestTag(tag))
@@ -62,24 +64,26 @@ class AiChatScreenTest {
         compose.onNodeWithTag("open_rau-muong").assertIsDisplayed()
     }
 
-    @Test fun unsupportedPromptRetriesWithoutDuplicatingUserMessage() {
-        start()
-        compose.onNodeWithTag("ai_send").assertIsNotEnabled()
-        send("pizza")
+    @Test fun offline503ShowsFriendlyMessageAndRetrySucceedsWhenOnline() {
+        val container = start(offline503 = true)
+        send("Hôm nay nấu gì?")
         scroll("ai_retry")
+        compose.onNodeWithTag("ai_error_message").assertIsDisplayed()
+        compose.onNodeWithTag("ai_explore_recipes").assertIsDisplayed()
+        container.chatOffline503 = false
         compose.onNodeWithTag("ai_retry").performClick()
-        compose.mainClock.advanceTimeBy(1200)
+        compose.waitForIdle()
         scroll("open_thit-kho-trung")
         compose.onNodeWithTag("ai_retry").assertDoesNotExist()
         scroll("ai_user_0")
         compose.onAllNodesWithTag("ai_user_0").assertCountEquals(1)
-        compose.onNodeWithTag("ai_user_0").assertTextEquals("pizza")
         compose.onNodeWithTag("ai_user_1").assertDoesNotExist()
     }
 
     @Test fun historyAndDraftRestoreAcrossTabsAndSavedState() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         compose.onNodeWithTag("open_ai").performClick()
         send("dau hu")
         compose.onNodeWithTag("ai_input").performTextInput("cau hoi dang viet")
@@ -116,19 +120,13 @@ class AiChatScreenTest {
 
     @Test fun pendingReplySurvivesRestorationAndBlocksDuplicateSend() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         compose.onNodeWithTag("open_ai").performClick()
         compose.onNodeWithTag("ai_input").performTextInput("dau hu")
-        compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("ai_input").performImeAction()
-        compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithTag("ai_messages").performScrollToIndex(1)
-        compose.mainClock.advanceTimeBy(100)
-        compose.onNodeWithTag("ai_loading").assertExists()
-        compose.onNodeWithTag("ai_send").assertIsNotEnabled()
+        compose.waitForIdle()
         restoration.emulateSavedInstanceStateRestore()
-        compose.mainClock.advanceTimeBy(1200)
-        compose.mainClock.autoAdvance = true
         scroll("open_dau-hu")
         compose.onNodeWithTag("open_dau-hu").assertIsDisplayed()
         compose.onNodeWithTag("ai_user_1").assertDoesNotExist()

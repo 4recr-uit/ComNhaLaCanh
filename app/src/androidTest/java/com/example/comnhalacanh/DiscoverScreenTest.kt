@@ -15,7 +15,7 @@ class DiscoverScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private fun start() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("tab_Discover").performClick()
     }
 
@@ -28,6 +28,9 @@ class DiscoverScreenTest {
         start()
         compose.onNodeWithTag("recipe_search").performTextInput("NUOC   DUA")
         compose.onNodeWithTag("recipe_search").performImeAction()
+        compose.waitUntil(3000) {
+            compose.onAllNodesWithTag("open_thit-kho-trung").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("result_count").assertTextEquals("1 công thức")
         compose.onNodeWithTag("open_thit-kho-trung").assertExists()
         compose.onNodeWithTag("clear_query").performClick()
@@ -42,22 +45,22 @@ class DiscoverScreenTest {
         start()
         openFilters()
         compose.onNodeWithTag("duration_15").performClick()
-        compose.onNodeWithTag("apply_filters").assertTextContains("Xem kết quả (1)")
+        compose.onNodeWithTag("apply_filters").assertTextContains("Xem kết quả (2)")
         compose.onNodeWithTag("close_filters").performClick()
-        compose.onNodeWithTag("result_count").assertTextEquals("4 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("5 công thức")
         openFilters()
         compose.onNodeWithTag("duration_0").assertIsSelected()
         compose.onNodeWithTag("duration_15").performClick()
         compose.onNodeWithTag("apply_filters").performClick()
-        compose.onNodeWithTag("result_count").assertTextEquals("1 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("2 công thức")
         openFilters()
         compose.onNodeWithTag("reset_filters").performClick()
         compose.onNodeWithTag("close_filters").performClick()
-        compose.onNodeWithTag("result_count").assertTextEquals("1 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("2 công thức")
         openFilters()
         compose.onNodeWithTag("reset_filters").performClick()
         compose.onNodeWithTag("apply_filters").performClick()
-        compose.onNodeWithTag("result_count").assertTextEquals("4 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("5 công thức")
     }
 
     @Test fun incompatibleFiltersShowEmptyStateAndClearAllRecovers() {
@@ -66,10 +69,14 @@ class DiscoverScreenTest {
         openFilters()
         compose.onNodeWithTag("duration_15").performClick()
         compose.onNodeWithTag("apply_filters").performClick()
+        compose.onNodeWithTag("result_count").assertTextEquals("1 công thức")
+        openFilters()
+        compose.onNodeWithTag("saved_only").performScrollTo().performClick()
+        compose.onNodeWithTag("apply_filters").performClick()
         compose.onNodeWithTag("result_count").assertTextEquals("0 công thức")
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("clear_discovery"))
         compose.onNodeWithTag("clear_discovery").performClick()
-        compose.onNodeWithTag("result_count").assertTextEquals("4 công thức")
+        compose.onNodeWithTag("result_count").assertTextEquals("5 công thức")
         compose.onNodeWithTag("category_${R.string.discover_all}").assertIsSelected()
     }
 
@@ -92,7 +99,8 @@ class DiscoverScreenTest {
 
     @Test fun queryAndAppliedFiltersSurviveRestorationAndTabSwitch() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("rau")
         compose.onNodeWithTag("recipe_search").performImeAction()
@@ -113,7 +121,7 @@ class DiscoverScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                ComNhaLaCanhTheme { MainScreen() }
+                ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) }
             }
         }
         compose.onNodeWithTag("tab_Discover").performClick()

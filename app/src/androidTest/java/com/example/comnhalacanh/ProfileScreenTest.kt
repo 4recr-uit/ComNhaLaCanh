@@ -20,7 +20,7 @@ import org.junit.Test
 
 class ProfileScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private fun start() { compose.setContent { ComNhaLaCanhTheme { MainScreen() } } }
+    private fun start() { compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } } }
     private fun profile() { compose.onNodeWithTag("tab_Profile").performClick() }
     private fun edit() {
         compose.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_edit_taste"))
@@ -93,7 +93,8 @@ class ProfileScreenTest {
 
     @Test fun draftAndDiscardDialogSurviveRestorationWithoutCommitting() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         profile(); edit(); choose("mild"); choose("peanut")
         compose.onNodeWithTag("taste_back").performClick()
         restoration.emulateSavedInstanceStateRestore()
@@ -112,7 +113,7 @@ class ProfileScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                ComNhaLaCanhTheme { Box(Modifier.width(320.dp)) { MainScreen() } }
+                ComNhaLaCanhTheme { Box(Modifier.width(320.dp)) { MainScreen(container = FakeTestContainer()) } }
             }
         }
         profile(); edit(); choose("mushroom")
@@ -122,7 +123,7 @@ class ProfileScreenTest {
     }
 
     @Test fun signInReturnsToProfileWithSavedPreferences() {
-        compose.setContent { ComNhaLaCanhTheme { AppRoot() } }
+        compose.setContent { ComNhaLaCanhTheme { AppRoot(container = FakeTestContainer()) } }
         compose.onNodeWithText("Khám phá trước").performScrollTo().performClick()
         profile(); edit(); choose("mild")
         compose.onNodeWithTag("taste_save").performClick()

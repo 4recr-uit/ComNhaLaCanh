@@ -32,4 +32,5 @@
     <string name="fridge_increase_servings">Tăng khẩu phần</string>
     <string name="fridge_decrease_servings">Giảm khẩu phần</string>
     <string name="fridge_edit_short">Sửa</string>
+    <string name="fridge_searching">Đang tìm nguyên liệu…</string>
 </resources>

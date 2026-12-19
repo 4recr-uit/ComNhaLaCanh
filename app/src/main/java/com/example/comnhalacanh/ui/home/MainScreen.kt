@@ -1,5 +1,6 @@
 package com.example.comnhalacanh.ui.home
 
+import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
@@ -14,10 +15,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -25,88 +27,176 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.GuestKitchen
-import com.example.comnhalacanh.ui.fridge.*
+import com.example.comnhalacanh.di.AppContainer
+import com.example.comnhalacanh.di.DefaultAppContainer
+import com.example.comnhalacanh.domain.model.IngredientCatalogItem
+import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.ai.AiChatScreen
-import com.example.comnhalacanh.ui.ai.rememberAiConversation
+import com.example.comnhalacanh.ui.ai.ChatViewModel
+import com.example.comnhalacanh.ui.components.CacheNoticeBanner
+import com.example.comnhalacanh.ui.components.InlineErrorCard
+import com.example.comnhalacanh.ui.components.InlineLoadingCard
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.discover.DiscoverScreen
-import com.example.comnhalacanh.ui.discover.RecipeFilters
+import com.example.comnhalacanh.ui.discover.DiscoverViewModel
+import com.example.comnhalacanh.ui.fridge.FridgeScreen
+import com.example.comnhalacanh.ui.fridge.FridgeViewModel
+import com.example.comnhalacanh.ui.fridge.MatchSummary
+import com.example.comnhalacanh.ui.fridge.SuggestionScreen
+import com.example.comnhalacanh.ui.fridge.SuggestionViewModel
 import com.example.comnhalacanh.ui.notebook.NotebookScreen
+import com.example.comnhalacanh.ui.notebook.NotebookViewModel
 import com.example.comnhalacanh.ui.profile.ProfileScreen
 import com.example.comnhalacanh.ui.profile.TasteEditorScreen
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
-import com.example.comnhalacanh.ui.recipe.SampleRecipeDetails
+import com.example.comnhalacanh.ui.recipe.RecipeDetailViewModel
 import com.example.comnhalacanh.ui.theme.*
 
 private enum class FridgeRoute { Edit, Suggestions }
 
+private inline fun <T : ViewModel> singleVmFactory(crossinline creator: () -> T): ViewModelProvider.Factory =
+    object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <VM : ViewModel> create(modelClass: Class<VM>): VM = creator() as VM
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn: () -> Unit = {}) {
+fun MainScreen(
+    preferences: SharedPreferences? = null,
+    container: AppContainer? = null,
+    onSignIn: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val resolvedContainer = remember(container, preferences, context) {
+        container ?: if (preferences != null) {
+            DefaultAppContainer(context = context, preferences = preferences)
+        } else {
+            DefaultAppContainer.getInstance(context)
+        }
+    }
+
+    val kitchenRepo = resolvedContainer.kitchenRepository
+    val kitchen by kitchenRepo.kitchen.collectAsStateWithLifecycle()
+    val knownRecipes by resolvedContainer.recipeRepository.knownRecipes.collectAsStateWithLifecycle()
+    val savedIds = kitchen.savedIds
+    val tastes = kitchen.tastes
+
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = singleVmFactory {
+            HomeViewModel(
+                kitchenRepository = kitchenRepo,
+                recommendationRepository = resolvedContainer.recommendationRepository,
+                ingredientRepository = resolvedContainer.ingredientRepository,
+            )
+        },
+    )
+    val discoverViewModel: DiscoverViewModel = viewModel(
+        factory = singleVmFactory {
+            DiscoverViewModel(
+                recipeRepository = resolvedContainer.recipeRepository,
+                kitchenRepository = kitchenRepo,
+            )
+        },
+    )
+    val fridgeViewModel: FridgeViewModel = viewModel(
+        factory = singleVmFactory {
+            FridgeViewModel(ingredientRepository = resolvedContainer.ingredientRepository)
+        },
+    )
+    val suggestionViewModel: SuggestionViewModel = viewModel(
+        factory = singleVmFactory {
+            SuggestionViewModel(
+                kitchenRepository = kitchenRepo,
+                recommendationRepository = resolvedContainer.recommendationRepository,
+            )
+        },
+    )
+    val notebookViewModel: NotebookViewModel = viewModel(
+        factory = singleVmFactory {
+            NotebookViewModel(
+                kitchenRepository = kitchenRepo,
+                recipeRepository = resolvedContainer.recipeRepository,
+            )
+        },
+    )
+    val chatViewModel: ChatViewModel = viewModel(
+        factory = singleVmFactory {
+            ChatViewModel(
+                chatRepository = resolvedContainer.chatRepository,
+                kitchenRepository = kitchenRepo,
+            )
+        },
+    )
+
+    val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val discoverState by discoverViewModel.uiState.collectAsStateWithLifecycle()
+    val fridgeState by fridgeViewModel.uiState.collectAsStateWithLifecycle()
+    val suggestionState by suggestionViewModel.uiState.collectAsStateWithLifecycle()
+    val notebookState by notebookViewModel.uiState.collectAsStateWithLifecycle()
+    val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
+
     val focus = LocalFocusManager.current
     val resources = LocalResources.current
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
-    var kitchen by rememberSaveable(stateSaver = GuestKitchen.StateSaver) { mutableStateOf(GuestKitchen.load(preferences)) }
-    fun updateKitchen(next: GuestKitchen) {
-        kitchen = next
-        next.persist(preferences)
-    }
-    val savedIds = kitchen.savedIds
-    val tastes = kitchen.tastes
     var fridge by rememberSaveable { mutableStateOf<FridgeRoute?>(null) }
-    val suggestions = remember(kitchen.items, kitchen.servings, kitchen.maxMinutes, tastes) {
-        sampleSuggestions(kitchen.items, kitchen.servings, kitchen.maxMinutes, tastes)
-    }
     val resultsList = rememberLazyListState()
-    var chatRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var chatServings by rememberSaveable { mutableIntStateOf(1) }
     var returnToDish by rememberSaveable { mutableStateOf(false) }
     var tasteEditor by rememberSaveable { mutableStateOf(false) }
     var showAi by rememberSaveable { mutableStateOf(false) }
-    val conversation = rememberAiConversation()
     val aiScreenState = rememberSaveableStateHolder()
     val aiList = rememberLazyListState()
     var selectedRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedRecipe = HomeRecipes.find { it.id == selectedRecipeId }
-    var query by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableIntStateOf(R.string.discover_all) }
-    var maxMinutes by rememberSaveable { mutableIntStateOf(0) }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
-    var quickestFirst by rememberSaveable { mutableStateOf(false) }
-    var notebookQuery by rememberSaveable { mutableStateOf("") }
+    var detailReturnServings by rememberSaveable { mutableIntStateOf(0) }
     var pendingUndoIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var removedTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val snackbar = remember { SnackbarHostState() }
     val homeList = rememberLazyListState()
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
-    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipe == null) { tab = MainTab.Home }
+
+    BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipeId == null) {
+        tab = MainTab.Home
+    }
     fun closeChat() {
         showAi = false
-        if (returnToDish) selectedRecipeId = chatRecipeId
-        if (chatRecipeId == null) returnToDish = false
+        if (returnToDish && chatState.contextRecipeId != null) {
+            detailReturnServings = chatState.contextServings ?: 0
+            selectedRecipeId = chatState.contextRecipeId
+        }
+        if (chatState.contextRecipeId == null) returnToDish = false
     }
-    BackHandler(enabled = showAi && selectedRecipe == null, onBack = ::closeChat)
+    BackHandler(enabled = showAi && selectedRecipeId == null, onBack = ::closeChat)
 
-    fun toggleSaved(recipe: HomeRecipe) {
-        val current = kitchen.savedIds
-        updateKitchen(kitchen.copy(savedIds = if (recipe.id in current) current - recipe.id else current + recipe.id))
-        // A later explicit action on this recipe takes precedence over an older undo.
+    fun toggleSaved(recipe: RecipeSummary) {
+        kitchenRepo.toggleRecipeSaved(recipe.id)
         pendingUndoIds = pendingUndoIds - recipe.id
     }
 
-    fun removeFromNotebook(recipe: HomeRecipe) {
+    fun removeFromNotebook(recipe: RecipeSummary) {
         if (recipe.id in kitchen.savedIds) {
-            updateKitchen(kitchen.copy(savedIds = kitchen.savedIds - recipe.id))
+            kitchenRepo.removeSavedRecipes(listOf(recipe.id))
+            removedTitles = removedTitles + (recipe.id to recipe.title)
             pendingUndoIds = (pendingUndoIds + recipe.id).distinct()
         }
     }
 
-    val removedRecipe = HomeRecipes.find { it.id == pendingUndoIds.singleOrNull() }
-    val undoMessage = if (removedRecipe != null) stringResource(R.string.notebook_removed, stringResource(removedRecipe.title))
-        else pluralStringResource(R.plurals.notebook_removed_count, pendingUndoIds.size, pendingUndoIds.size)
+    val singleRemovedId = pendingUndoIds.singleOrNull()
+    val singleRemovedTitle = singleRemovedId?.let { id ->
+        removedTitles[id] ?: knownRecipes[id]?.title
+    }
+    val undoMessage = if (singleRemovedTitle != null) {
+        stringResource(R.string.notebook_removed, singleRemovedTitle)
+    } else {
+        pluralStringResource(R.plurals.notebook_removed_count, pendingUndoIds.size, pendingUndoIds.size)
+    }
     val undoLabel = stringResource(R.string.notebook_undo)
     LaunchedEffect(pendingUndoIds) {
         val batch = pendingUndoIds
@@ -114,7 +204,7 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
             val result = snackbar.showSnackbar(undoMessage, undoLabel, withDismissAction = true, duration = SnackbarDuration.Long)
             if (pendingUndoIds == batch) {
                 if (result == SnackbarResult.ActionPerformed) {
-                    updateKitchen(kitchen.copy(savedIds = (kitchen.savedIds + batch).distinct()))
+                    kitchenRepo.restoreSavedRecipes(batch)
                 }
                 pendingUndoIds = emptyList()
             }
@@ -123,9 +213,12 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
     val undoHost: @Composable () -> Unit = {
         SnackbarHost(snackbar, modifier = Modifier.imePadding().testTag("notebook_snackbar")) { data ->
             Snackbar(
-                snackbarData = data, actionOnNewLine = true,
-                containerColor = TextCocoa, contentColor = BackgroundCream,
-                actionColor = BrandHoney, dismissActionContentColor = BackgroundCream,
+                snackbarData = data,
+                actionOnNewLine = true,
+                containerColor = TextCocoa,
+                contentColor = BackgroundCream,
+                actionColor = BrandHoney,
+                dismissActionContentColor = BackgroundCream,
                 shape = MaterialTheme.shapes.large,
             )
         }
@@ -134,41 +227,66 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
     if (tasteEditor) {
         TasteEditorScreen(
             initialValue = tastes,
-            onSave = { updateKitchen(kitchen.copy(tastes = it)); tasteEditor = false },
+            onSave = {
+                kitchenRepo.updateTastes(it)
+                tasteEditor = false
+            },
             onBack = { tasteEditor = false },
             snackbarHost = undoHost,
         )
         return
     }
 
-    if (selectedRecipe != null) {
-        key(selectedRecipe.id) {
+    val activeRecipeId = selectedRecipeId
+    if (activeRecipeId != null) {
+        key(activeRecipeId) {
+            val initialServingsForDetail = when {
+                detailReturnServings > 0 -> detailReturnServings
+                chatState.contextRecipeId == activeRecipeId && (showAi || returnToDish) -> chatState.contextServings
+                showAi || fridge == FridgeRoute.Suggestions || kitchen.items.isNotEmpty() -> kitchen.servings
+                else -> null
+            }
+            val detailViewModel: RecipeDetailViewModel = viewModel(
+                key = "detail_${activeRecipeId}_${initialServingsForDetail ?: 0}",
+                factory = singleVmFactory {
+                    RecipeDetailViewModel(
+                        recipeId = activeRecipeId,
+                        initialServings = initialServingsForDetail,
+                        recipeRepository = resolvedContainer.recipeRepository,
+                        recommendationRepository = resolvedContainer.recommendationRepository,
+                        kitchenRepository = kitchenRepo,
+                    )
+                },
+            )
+            val detailState by detailViewModel.uiState.collectAsStateWithLifecycle()
             RecipeDetailScreen(
-                recipe = selectedRecipe,
-                saved = selectedRecipe.id in savedIds,
-                onSave = { toggleSaved(selectedRecipe) },
+                uiState = detailState,
+                saved = activeRecipeId in savedIds,
+                hasPantry = kitchen.items.isNotEmpty(),
+                onSave = {
+                    kitchenRepo.toggleRecipeSaved(activeRecipeId)
+                    pendingUndoIds = pendingUndoIds - activeRecipeId
+                },
+                onServingsChange = detailViewModel::selectServings,
+                onRetry = detailViewModel::retry,
                 onBack = {
                     selectedRecipeId = null
+                    detailReturnServings = 0
                     if (!showAi) returnToDish = false
                 },
                 snackbarHost = undoHost,
-                pantry = kitchen.items,
-                initialServings = when {
-                    chatRecipeId == selectedRecipe.id && (showAi || returnToDish) -> chatServings
-                    showAi || fridge == FridgeRoute.Suggestions || kitchen.items.isNotEmpty() -> kitchen.servings
-                    else -> SampleRecipeDetails[selectedRecipe.id]?.servings ?: 1
-                },
-                onAskAi = { count ->
-                    val previousStarter = HomeRecipes.find { it.id == chatRecipeId }?.let {
-                        resources.getString(R.string.kitchen_ask, resources.getString(it.title), chatServings)
+                onAskAi = { count, recipeTitle ->
+                    val previousStarter = chatState.contextRecipeTitle?.let { prevTitle ->
+                        val prevServings = chatState.contextServings ?: count
+                        resources.getString(R.string.kitchen_ask, prevTitle, prevServings)
                     }
                     returnToDish = returnToDish || !showAi
-                    chatRecipeId = selectedRecipe.id
-                    chatServings = count
-                    if (conversation.draft.isBlank() || conversation.draft == previousStarter) {
-                        conversation.edit(resources.getString(R.string.kitchen_ask, resources.getString(selectedRecipe.title), count))
+                    chatViewModel.setRecipeContext(activeRecipeId, recipeTitle, count)
+                    if (chatState.draft.isBlank() || chatState.draft == previousStarter) {
+                        chatViewModel.editDraft(resources.getString(R.string.kitchen_ask, recipeTitle, count))
                     }
                     selectedRecipeId = null
+                    detailReturnServings = 0
                     showAi = true
                 },
             )
@@ -178,10 +296,15 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
 
     if (!showAi && fridge == FridgeRoute.Edit) {
         FridgeScreen(
-            items = kitchen.items, servings = kitchen.servings, maxMinutes = kitchen.maxMinutes,
-            onItemsChange = { updateKitchen(kitchen.copy(items = it)) },
-            onServingsChange = { updateKitchen(kitchen.copy(servings = it)) },
-            onMaxMinutesChange = { updateKitchen(kitchen.copy(maxMinutes = it)) },
+            items = kitchen.items,
+            servings = kitchen.servings,
+            maxMinutes = kitchen.maxMinutes,
+            uiState = fridgeState,
+            onSearchQueryChange = fridgeViewModel::onSearchQueryChange,
+            onRetrySearch = fridgeViewModel::retrySearch,
+            onItemsChange = kitchenRepo::updateItems,
+            onServingsChange = kitchenRepo::updateServings,
+            onMaxMinutesChange = kitchenRepo::updateMaxMinutes,
             onSuggest = {
                 resultsList.requestScrollToItem(0)
                 fridge = FridgeRoute.Suggestions
@@ -191,8 +314,15 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
         return
     }
     if (!showAi && fridge == FridgeRoute.Suggestions) {
-        SuggestionScreen(kitchen, suggestions, resultsList, ::toggleSaved,
-            onOpen = { selectedRecipeId = it.id }, onBack = { fridge = FridgeRoute.Edit })
+        SuggestionScreen(
+            kitchen = kitchen,
+            uiState = suggestionState,
+            list = resultsList,
+            onRetry = suggestionViewModel::retry,
+            onSave = ::toggleSaved,
+            onOpen = { selectedRecipeId = it.id },
+            onBack = { fridge = FridgeRoute.Edit },
+        )
         return
     }
 
@@ -201,158 +331,215 @@ fun MainScreen(preferences: android.content.SharedPreferences? = null, onSignIn:
         snackbarHost = undoHost,
         bottomBar = {
             if (!showAi || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                MainBottomBar(selectedTab = tab, onSelect = {
-                    focus.clearFocus()
-                    showAi = false
-                    returnToDish = false
-                    fridge = null
-                    tab = it
-                }, onOpenAi = { focus.clearFocus(); showAi = true }, aiSelected = showAi)
+                MainBottomBar(
+                    selectedTab = tab,
+                    onSelect = {
+                        focus.clearFocus()
+                        showAi = false
+                        returnToDish = false
+                        fridge = null
+                        tab = it
+                    },
+                    onOpenAi = { focus.clearFocus(); showAi = true },
+                    aiSelected = showAi,
+                )
             }
         },
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets), contentAlignment = Alignment.TopCenter) {
-            val listState = when (tab) {
-                MainTab.Home -> homeList
-                MainTab.Discover -> discoverList
-                MainTab.Notebook -> notebookList
-                MainTab.Profile -> profileList
-            }
             if (showAi) {
                 aiScreenState.SaveableStateProvider("chat") {
                     AiChatScreen(
-                        conversation, aiList, savedIds, ::toggleSaved, { selectedRecipeId = it.id }, ::closeChat,
-                        kitchen = kitchen, contextRecipe = HomeRecipes.find { it.id == chatRecipeId },
-                        contextServings = chatServings, onClearRecipe = { chatRecipeId = null },
+                        uiState = chatState,
+                        listState = aiList,
+                        savedIds = savedIds,
+                        onDraftChange = chatViewModel::editDraft,
+                        onSend = chatViewModel::send,
+                        onRetry = chatViewModel::retry,
+                        onReset = chatViewModel::reset,
+                        onSave = ::toggleSaved,
+                        onOpen = { selectedRecipeId = it.id },
+                        onBack = ::closeChat,
+                        onExplore = {
+                            showAi = false
+                            returnToDish = false
+                            tab = MainTab.Discover
+                        },
+                        kitchen = kitchen,
+                        onClearRecipe = chatViewModel::clearRecipeContext,
                     )
                 }
             } else if (tab == MainTab.Discover) {
                 DiscoverScreen(
-                    query = query,
-                    filters = RecipeFilters(category, maxMinutes, savedOnly, quickestFirst),
+                    uiState = discoverState,
                     savedIds = savedIds,
                     listState = discoverList,
-                    onQueryChange = { query = it },
-                    onFiltersChange = {
-                        category = it.category
-                        maxMinutes = it.maxMinutes
-                        savedOnly = it.savedOnly
-                        quickestFirst = it.quickestFirst
-                    },
+                    onQueryChange = discoverViewModel::onQueryChange,
+                    onFiltersChange = discoverViewModel::onFiltersChange,
+                    onDraftFilterChange = discoverViewModel::onDraftFilterChange,
+                    onRetry = discoverViewModel::retry,
+                    onLoadMore = discoverViewModel::loadNextPage,
                     onSave = ::toggleSaved,
                     onOpen = { selectedRecipeId = it.id },
                 )
             } else if (tab == MainTab.Notebook) {
                 NotebookScreen(
-                    query = notebookQuery, savedIds = savedIds, listState = notebookList,
-                    onQueryChange = { notebookQuery = it },
+                    uiState = notebookState,
+                    savedIds = savedIds,
+                    listState = notebookList,
+                    onQueryChange = notebookViewModel::onQueryChange,
+                    onRetry = notebookViewModel::retry,
                     onRemove = ::removeFromNotebook,
+                    onRemoveMissingId = { id -> kitchenRepo.removeSavedRecipes(listOf(id)) },
                     onOpen = { selectedRecipeId = it.id },
                     onExplore = {
-                        query = ""
-                        category = R.string.discover_all
-                        maxMinutes = 0
-                        savedOnly = false
-                        quickestFirst = false
+                        discoverViewModel.onQueryChange("")
+                        discoverViewModel.onFiltersChange(com.example.comnhalacanh.ui.discover.RecipeFilters())
                         tab = MainTab.Discover
                     },
                 )
             } else if (tab == MainTab.Profile) {
-                ProfileScreen(tastes, savedIds.size, profileList,
+                ProfileScreen(
+                    tastes = tastes,
+                    savedCount = savedIds.size,
+                    listState = profileList,
                     onEditTaste = { tasteEditor = true },
                     onNotebook = { tab = MainTab.Notebook },
                     onSignIn = onSignIn,
                 )
             } else {
                 LazyColumn(
-                    state = listState,
+                    state = homeList,
                     modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("main_list"),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    when (tab) {
-                        MainTab.Home -> {
-                            item("greeting") {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(48.dp)) {
-                                        Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(12.dp), tint = BrandTerracotta)
-                                    }
-                                    Column {
-                                        Text(stringResource(R.string.home_greeting), style = MaterialTheme.typography.titleSmall)
-                                        Text(stringResource(R.string.home_question), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                                    }
-                                }
+                    item("greeting") {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(48.dp)) {
+                                Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(12.dp), tint = BrandTerracotta)
                             }
-                            item("hero") {
-                                HomeHero(kitchen, onFridge = { fridge = FridgeRoute.Edit }, onExplore = { tab = MainTab.Discover })
+                            Column {
+                                Text(stringResource(R.string.home_greeting), style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.home_question), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                             }
-                            item("taste") {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
-                                    if (tastes.isEmpty) {
-                                        Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                            Column(Modifier.padding(16.dp)) {
-                                                Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
-                                                Spacer(Modifier.height(4.dp))
-                                                Text(stringResource(R.string.home_taste_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                                                TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
-                                                    Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(stringResource(R.string.home_taste_action))
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            tastes.summaryLabels.forEach { taste -> SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) }) }
+                        }
+                    }
+                    item("hero") {
+                        HomeHero(
+                            kitchen = kitchen,
+                            catalogById = homeState.catalogById,
+                            onFridge = { fridge = FridgeRoute.Edit },
+                            onExplore = { tab = MainTab.Discover },
+                        )
+                    }
+                    item("taste") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
+                            if (tastes.isEmpty) {
+                                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(stringResource(R.string.home_taste_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                        TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
+                                            Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(stringResource(R.string.home_taste_action))
                                         }
                                     }
                                 }
-                            }
-                            item("section") {
-                                Column {
-                                    val general = kitchen.items.isEmpty()
-                                    SectionTitle(if (general) R.string.home_suggestions else R.string.kitchen_matches, R.string.home_see_all) {
-                                        if (general) tab = MainTab.Discover else fridge = FridgeRoute.Suggestions
-                                    }
-                                    Text(stringResource(R.string.kitchen_samples), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                                }
-                            }
-                            if (suggestions.isEmpty()) item {
-                                Text(stringResource(R.string.kitchen_no_results), style = MaterialTheme.typography.bodyMedium)
-                            }
-                            items(suggestions.take(3), key = { it.recipe.id }) { match ->
-                                val recipe = match.recipe
-                                RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id },
-                                    footer = if (kitchen.items.isEmpty()) null else {
-                                        { MatchSummary(match, kitchen.servings, compact = true) }
-                                    })
-                            }
-                            item("note") {
-                                Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(painterResource(R.drawable.ic_leaf), null, tint = TextCocoa)
-                                        Text(stringResource(R.string.home_note_title), style = MaterialTheme.typography.headlineSmall)
-                                        Text(stringResource(R.string.home_note_body), style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    tastes.summaryLabels.forEach { taste ->
+                                        SuggestionChip(onClick = { tasteEditor = true }, label = { Text(stringResource(taste)) })
                                     }
                                 }
                             }
                         }
-                        MainTab.Discover -> Unit
-                        MainTab.Notebook -> Unit
-                        MainTab.Profile -> Unit
+                    }
+                    item("section") {
+                        Column {
+                            val general = kitchen.items.isEmpty()
+                            SectionTitle(if (general) R.string.home_suggestions else R.string.kitchen_matches, R.string.home_see_all) {
+                                if (general) tab = MainTab.Discover else fridge = FridgeRoute.Suggestions
+                            }
+                            Text(stringResource(R.string.home_suggestions_subtitle), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
+                    }
+                    if (homeState.isFromCache) {
+                        item("home_cache_banner") { CacheNoticeBanner() }
+                    }
+                    when {
+                        homeState.isLoading && homeState.matches.isEmpty() && homeState.generalSuggestions.isEmpty() -> {
+                            item("home_loading") { InlineLoadingCard(stringResource(R.string.home_loading)) }
+                        }
+                        homeState.error != null && homeState.matches.isEmpty() && homeState.generalSuggestions.isEmpty() -> {
+                            item("home_error") {
+                                InlineErrorCard(
+                                    message = homeState.error!!.userMessage,
+                                    onRetry = if (homeState.error!!.retryable) homeViewModel::retry else null,
+                                    retryTag = "home_retry",
+                                )
+                            }
+                        }
+                        kitchen.items.isEmpty() -> {
+                            if (homeState.generalSuggestions.isEmpty()) {
+                                item("home_empty") {
+                                    Text(
+                                        homeState.statusMessage.ifBlank { stringResource(R.string.kitchen_no_results) },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            } else {
+                                items(homeState.generalSuggestions, key = { it.id }) { recipe ->
+                                    RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id })
+                                }
+                            }
+                        }
+                        homeState.matches.isEmpty() -> {
+                            item("home_no_matches") {
+                                Text(
+                                    homeState.statusMessage.ifBlank { stringResource(R.string.kitchen_no_results) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                        else -> {
+                            items(homeState.matches, key = { it.recipe.id }) { match ->
+                                val recipe = match.recipe
+                                RecipeRow(recipe, recipe.id in savedIds, { toggleSaved(recipe) }, { selectedRecipeId = recipe.id }) {
+                                    MatchSummary(match, compact = true)
+                                }
+                            }
+                        }
+                    }
+                    item("note") {
+                        Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(painterResource(R.drawable.ic_leaf), null, tint = TextCocoa)
+                                Text(stringResource(R.string.home_note_title), style = MaterialTheme.typography.headlineSmall)
+                                Text(stringResource(R.string.home_note_body), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
                     }
                 }
             }
         }
     }
-
 }
 
 @Composable
-private fun HomeHero(kitchen: GuestKitchen, onFridge: () -> Unit, onExplore: () -> Unit) {
+private fun HomeHero(
+    kitchen: GuestKitchen,
+    catalogById: Map<String, IngredientCatalogItem>,
+    onFridge: () -> Unit,
+    onExplore: () -> Unit,
+) {
     val empty = kitchen.items.isEmpty()
-    val names = kitchen.items.mapNotNull { item -> Ingredients.find { it.id == item.ingredientId }?.name }
+    val names = kitchen.items.map { item ->
+        catalogById[item.ingredientId]?.name ?: item.displayName ?: item.ingredientId
+    }
     Surface(color = OrganicPeach, shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +564,9 @@ private fun HomeHero(kitchen: GuestKitchen, onFridge: () -> Unit, onExplore: () 
             }
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick = onFridge, shape = MaterialTheme.shapes.extraLarge, contentPadding = PaddingValues(16.dp, 14.dp),
+                onClick = onFridge,
+                shape = MaterialTheme.shapes.extraLarge,
+                contentPadding = PaddingValues(16.dp, 14.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_fridge"),
             ) {
                 Text(stringResource(if (empty) R.string.kitchen_add else R.string.kitchen_edit), modifier = Modifier.weight(1f, fill = false))
@@ -400,6 +589,7 @@ private fun SectionTitle(@StringRes title: Int, @StringRes action: Int?, onActio
 }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
-@Preview(name = "Home large text", showBackground = true, widthDp = 320, heightDp = 800, fontScale = 2f)
 @Composable
-private fun HomePreview() { ComNhaLaCanhTheme { MainScreen() } }
+private fun HomePreview() {
+    ComNhaLaCanhTheme { MainScreen() }
+}

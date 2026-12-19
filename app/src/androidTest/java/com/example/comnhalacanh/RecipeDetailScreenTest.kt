@@ -26,7 +26,7 @@ class RecipeDetailScreenTest {
     }
 
     @Test fun homeOpensDetailAndSaveIsSharedWithNotebook() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         openPorkFromHome()
         compose.onNodeWithTag("detail_name").assertTextEquals("Thịt kho trứng")
         compose.onNodeWithTag("tab_Home").assertDoesNotExist()
@@ -42,7 +42,7 @@ class RecipeDetailScreenTest {
     }
 
     @Test fun discoveryOpensMatchingRecipeAndSystemBackKeepsQuery() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
         compose.activityRule.scenario.onActivity { activity ->
@@ -61,7 +61,8 @@ class RecipeDetailScreenTest {
 
     @Test fun detailAndSavedStateSurviveStateRestoration() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         openPorkFromHome()
         compose.onNodeWithTag("detail_save").performClick()
         compose.onNodeWithTag("detail_view_steps").performClick()
@@ -78,7 +79,7 @@ class RecipeDetailScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                ComNhaLaCanhTheme { MainScreen() }
+                ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) }
             }
         }
         openPorkFromHome()

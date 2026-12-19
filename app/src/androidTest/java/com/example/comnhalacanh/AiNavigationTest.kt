@@ -22,7 +22,7 @@ class AiNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun centralActionOpensFromEveryTabAndKeepsSelectedDestination() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         listOf("Home", "Discover", "Notebook", "Profile").forEach { tab ->
             compose.onNodeWithTag("tab_$tab").performClick()
             compose.onNodeWithContentDescription("Mở trợ lý Bếp AI").performClick()
@@ -37,7 +37,8 @@ class AiNavigationTest {
 
     @Test fun systemBackAndStateRestorationKeepDiscoveryQuery() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
         compose.onNodeWithTag("recipe_search").performImeAction()
@@ -54,7 +55,7 @@ class AiNavigationTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                ComNhaLaCanhTheme { Box(Modifier.width(320.dp)) { MainScreen() } }
+                ComNhaLaCanhTheme { Box(Modifier.width(320.dp)) { MainScreen(container = FakeTestContainer()) } }
             }
         }
         val discover = compose.onNodeWithTag("tab_Discover").fetchSemanticsNode().boundsInRoot
@@ -72,7 +73,7 @@ class AiNavigationTest {
     }
 
     @Test fun recipeDetailStillHidesBottomNavigation() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung"))
         compose.onNodeWithTag("open_thit-kho-trung").performClick()
         compose.onNodeWithTag("main_bottom_bar").assertDoesNotExist()
