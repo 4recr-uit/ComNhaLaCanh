@@ -44,6 +44,8 @@ local.properties
 # Signing files
 *.jks
 *.keystore
+*.p12
+keystore.properties
 
 # NDK
 obj/
