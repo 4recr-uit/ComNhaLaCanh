@@ -396,9 +396,11 @@ private fun AuthMode.actionResource() = when (this) {
 @Composable
 private fun AuthError.message(): String = stringResource(when (this) {
     AuthError.RequiredName -> R.string.error_name
+    AuthError.InvalidName -> R.string.error_name_invalid
     AuthError.InvalidEmail -> R.string.error_email
     AuthError.RequiredPassword -> R.string.error_password
     AuthError.ShortPassword -> R.string.error_password_short
+    AuthError.InvalidPassword -> R.string.error_password_invalid
     AuthError.PasswordMismatch -> R.string.error_confirmation
 })
 

@@ -44,13 +44,17 @@ class AuthScreenTest {
         compose.onNodeWithText("Đăng ký", substring = false).performScrollTo().performClick()
         compose.onNodeWithTag("name").performScrollTo().performTextInput("Ha Nguyen")
         compose.onNodeWithTag("email").performScrollTo().performTextInput("ha@example.com")
-        compose.onNodeWithTag("password").performScrollTo().performTextInput("bepnha24")
+        compose.onNodeWithTag("password").performScrollTo().performTextInput("bep nha cua chung ta")
         compose.onNodeWithTag("confirmation").performScrollTo().performTextInput("wrong")
         compose.onNodeWithTag("submit").performScrollTo().performClick()
         compose.onNodeWithText("Mật khẩu nhập lại chưa trùng khớp.").assertExists()
-        compose.onNodeWithTag("confirmation").performScrollTo().performTextReplacement("bepnha24")
+        compose.onNodeWithTag("confirmation").performScrollTo().performTextReplacement("bep nha cua chung ta")
         compose.onNodeWithTag("submit").performScrollTo().performClick()
-        compose.onNodeWithText("Thông tin đã đúng định dạng. Bản xem trước chưa đăng nhập hoặc tạo tài khoản thật.").assertIsDisplayed()
+        val notice = compose.onNodeWithText("Thông tin đã đúng định dạng. Bản xem trước chưa đăng nhập hoặc tạo tài khoản thật.")
+        // Dialog visibility can lag Compose idleness while the Android IME window closes.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            try { notice.assertIsDisplayed(); true } catch (_: AssertionError) { false }
+        }
     }
 
     @Test
