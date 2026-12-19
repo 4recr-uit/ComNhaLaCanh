@@ -23,10 +23,10 @@ class FridgeScreenTest {
     }
 
     @Test fun addEditDeleteAndSuggestWithTimeFilter() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         openFridge()
 
-        compose.onNodeWithTag("fridge_quick_pork-belly").performClick()
+        compose.onNodeWithTag("fridge_quick_thit-ba-chi").performClick()
         compose.onNodeWithTag("fridge_unit").performClick()
         compose.onNodeWithText("kg").performClick()
         compose.onNodeWithTag("fridge_quantity").performTextReplacement("0,0001")
@@ -37,18 +37,18 @@ class FridgeScreenTest {
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasText("0,5 kg"))
         compose.onNodeWithText("0,5 kg").assertIsDisplayed()
 
-        compose.onNodeWithTag("fridge_edit_pork-belly").performClick()
+        compose.onNodeWithTag("fridge_edit_thit-ba-chi").performClick()
         compose.onNodeWithTag("fridge_quantity").assertTextContains("0,5")
         compose.onNodeWithTag("fridge_quantity").performTextReplacement("0.75")
         compose.onNodeWithTag("fridge_save").performClick()
         compose.onNodeWithText("0,75 kg").assertExists()
 
-        compose.onNodeWithTag("fridge_delete_pork-belly").performClick()
+        compose.onNodeWithTag("fridge_delete_thit-ba-chi").performClick()
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasText("Tủ lạnh đang chờ bạn"))
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_search"))
         compose.onNodeWithTag("fridge_add_search").performTextInput("rau muong")
-        compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_water-spinach"))
-        compose.onNodeWithTag("fridge_add_water-spinach").performClick()
+        compose.awaitAssertion { compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_rau-muong")) }
+        compose.onNodeWithTag("fridge_add_rau-muong").performClick()
         compose.onNodeWithTag("fridge_save").performClick()
 
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_time_filter"))
@@ -64,9 +64,10 @@ class FridgeScreenTest {
 
     @Test fun ingredientDialogAndQuantityRestoreAfterRecreation() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        val container = FakeTestContainer()
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
         openFridge()
-        compose.onNodeWithTag("fridge_quick_egg").performClick()
+        compose.onNodeWithTag("fridge_quick_trung-ga").performClick()
         compose.onNodeWithTag("fridge_quantity").performTextInput("2,5")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("fridge_quantity").assertTextContains("2,5")
@@ -80,7 +81,7 @@ class FridgeScreenTest {
             Box(Modifier.width(320.dp).height(800.dp)) {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                    ComNhaLaCanhTheme { MainScreen() }
+                    ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) }
                 }
             }
         }

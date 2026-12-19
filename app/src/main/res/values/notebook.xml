@@ -8,7 +8,9 @@
     <string name="notebook_no_matches_body">Thử một tên món hoặc nguyên liệu khác. Những món đã lưu vẫn ở trong sổ tay của bạn.</string>
     <string name="notebook_show_all">Xem tất cả món đã lưu</string>
     <string name="notebook_results">Kết quả: %1$d / %2$d món đã lưu</string>
-    <string name="notebook_local_note">Sổ tay dùng công thức mẫu. Các món bạn lưu chỉ có trên thiết bị này.</string>
+    <string name="notebook_local_note">Danh sách món đã lưu được giữ trên thiết bị này.</string>
+    <string name="notebook_missing_recipes">Một số món đã lưu không còn khả dụng trên máy chủ:</string>
+    <string name="notebook_remove_missing">Bỏ lưu</string>
     <string name="notebook_removed">Đã bỏ lưu “%1$s”</string>
     <string name="notebook_undo">Hoàn tác</string>
     <plurals name="notebook_saved_count">

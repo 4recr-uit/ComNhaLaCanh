@@ -7,8 +7,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="guest_kitchen.xml" />
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="kitchen_cache" />
 </full-backup-content>

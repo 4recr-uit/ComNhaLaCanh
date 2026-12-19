@@ -11,7 +11,7 @@
     <string name="password">Mật khẩu</string>
     <string name="full_name">Tên của bạn</string>
     <string name="confirm_password">Nhập lại mật khẩu</string>
-    <string name="password_hint">Dùng ít nhất 8 ký tự cho mật khẩu của bạn.</string>
+    <string name="password_hint">Dùng 15–128 ký tự. Bạn có thể dùng một câu dễ nhớ.</string>
     <string name="show_password">Hiện mật khẩu</string>
     <string name="hide_password">Ẩn mật khẩu</string>
     <string name="forgot_password">Quên mật khẩu?</string>
@@ -28,7 +28,9 @@
     <string name="error_name">Bạn cho bếp biết tên nhé.</string>
     <string name="error_email">Nhập địa chỉ email hợp lệ, ví dụ ban@example.com.</string>
     <string name="error_password">Bạn chưa nhập mật khẩu.</string>
-    <string name="error_password_short">Mật khẩu cần có ít nhất 8 ký tự.</string>
+    <string name="error_password_short">Mật khẩu cần có ít nhất 15 ký tự.</string>
+    <string name="error_password_invalid">Mật khẩu cần hợp lệ và không quá 128 ký tự.</string>
+    <string name="error_name_invalid">Tên cần có từ 1 đến 100 ký tự và không chứa ký tự điều khiển.</string>
     <string name="error_confirmation">Mật khẩu nhập lại chưa trùng khớp.</string>
     <string name="preview_title">Bản xem trước giao diện</string>
     <string name="form_preview_message">Thông tin đã đúng định dạng. Bản xem trước chưa đăng nhập hoặc tạo tài khoản thật.</string>
@@ -87,5 +89,10 @@
     <string name="profile_title">Góc nhỏ của bạn</string>
     <string name="profile_about">Về Cơm Nhà Lá Cành</string>
     <string name="profile_about_body">Một cuốn sổ tay nấu ăn mang cảm hứng từ bữa cơm Việt. Mỗi khẩu vị, một công thức riêng.</string>
-    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Bản thử dùng bốn công thức mẫu và chưa đồng bộ tài khoản.</string>
+    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Khi tìm món, xem công thức hoặc dùng Bếp AI, nguyên liệu đã chọn, số khẩu phần, khẩu vị và câu hỏi được gửi tới máy chủ Cơm Nhà Lá Cành để xử lý.</string>
+    <string name="common_retry">Thử lại</string>
+    <string name="common_loading">Đang tải…</string>
+    <string name="common_cached_notice">Đang hiển thị dữ liệu đã lưu trên máy (ngoại tuyến).</string>
+    <string name="home_suggestions_subtitle">Gợi ý từ kho công thức Cơm Nhà Lá Cành</string>
+    <string name="home_loading">Đang tìm món phù hợp…</string>
 </resources>

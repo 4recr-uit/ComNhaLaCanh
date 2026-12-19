@@ -15,14 +15,14 @@ class HomeScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun guestEntryOpensHomeWithoutAuthentication() {
-        compose.setContent { ComNhaLaCanhTheme { AppRoot() } }
+        compose.setContent { ComNhaLaCanhTheme { AppRoot(container = FakeTestContainer()) } }
         compose.onNodeWithText("Khám phá trước").performScrollTo().performClick()
         compose.onNodeWithTag("tab_Home").assertIsSelected()
         compose.onNodeWithText("Chào bạn!").assertIsDisplayed()
     }
 
     @Test fun saveIsSharedAcrossHomeAndNotebook() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("save_thit-kho-trung"))
         compose.onNodeWithTag("save_thit-kho-trung").performClick()
         compose.onNodeWithTag("tab_Notebook").performClick().assertIsSelected()
@@ -32,15 +32,15 @@ class HomeScreenTest {
     }
 
     @Test fun discoverySearchAcceptsUnaccentedVietnamese() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
         compose.onNodeWithText("Đậu hũ sốt cà chua").assertExists()
-        compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist()
+        compose.awaitAssertion { compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist() }
     }
 
     @Test fun tastesAreOnlyAppliedOnSave() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("choose_taste"))
         compose.onNodeWithTag("choose_taste").performClick()
         compose.onNodeWithTag("taste_list").performScrollToNode(hasTestTag("taste_mild"))
@@ -59,7 +59,7 @@ class HomeScreenTest {
         compose.setContent {
             val current = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(current.density, 2f)) {
-                ComNhaLaCanhTheme { MainScreen() }
+                ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) }
             }
         }
         compose.onNodeWithTag("main_list").performScrollToNode(hasText("Tìm món hôm nay"))

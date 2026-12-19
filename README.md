@@ -28,17 +28,38 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 | Tính năng | Trải nghiệm hướng đến | Trạng thái |
 |---|---|---|
-| Tài khoản | Đăng nhập, đăng ký và khôi phục mật khẩu | Đã có giao diện, điều hướng và kiểm tra biểu mẫu |
-| Tủ lạnh | Thêm, sửa, xóa nguyên liệu, chọn số người và thời gian nấu | Lưu trên thiết bị |
-| Gợi ý và khám phá | Phân biệt món nấu ngay, cần kiểm tra lượng hoặc cần bổ sung | Đối sánh cục bộ trên bốn món mẫu |
-| Công thức và Sổ tay | Đổi khẩu phần, xem nguyên liệu và cách nấu, lưu món yêu thích | Hoạt động cục bộ |
-| Khẩu vị | Ưu tiên nhóm món yêu thích và lọc nguyên liệu cần tránh | Lưu trên thiết bị |
-| Dinh dưỡng | Xem năng lượng và macro cho một phần hoặc cả món | Số liệu minh họa |
-| Bếp AI | Hỏi về nguyên liệu cần chuẩn bị, mẹo và các bước nấu | Phản hồi mẫu theo ngữ cảnh, chưa kết nối Qwen |
+| Tài khoản | Đăng nhập, đăng ký và khôi phục mật khẩu | Đã có giao diện, điều hướng và kiểm tra biểu mẫu (chế độ khách `Khám phá trước`) |
+| Tủ lạnh | Tìm nguyên liệu từ API, thêm, sửa, xóa, chọn số người và thời gian nấu | Lưu trên thiết bị (`kitchen_v2` đã migration từ `kitchen_v1`), tìm kiếm qua `GET /v1/ingredients` |
+| Gợi ý và khám phá | Phân nhóm Nấu ngay / Cần kiểm tra / Cần bổ sung; tìm kiếm, lọc và phân trang | Kết nối `POST /v1/recommendations` và `GET /v1/recipes` (cursor pagination) |
+| Công thức và Sổ tay | Đổi khẩu phần theo backend, xem các bước và lưu món yêu thích | Kết nối `GET /v1/recipes/{id}`, danh sách lưu giữ trên thiết bị + cache ngoại tuyến |
+| Khẩu vị | Ưu tiên nhóm món yêu thích và lọc nguyên liệu cần tránh | Lưu trên thiết bị, gửi kèm trong `POST /v1/recommendations` và `POST /v1/chat` |
+| Dinh dưỡng | Xem năng lượng và macro cho một phần hoặc cả món theo 3 trạng thái | Tính từ `GET /v1/recipes/{id}` (`complete`, `partial`, `insufficient_data`) |
+| Bếp AI | Hỏi về nguyên liệu, định lượng và cách nấu theo ngữ cảnh món | Đã tích hợp `POST /v1/chat` (`ChatRepository` & `ChatViewModel`); xử lý thân thiện `HTTP 503` khi máy chủ AI tạm tắt |
 
-Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, bếp sẽ báo thiếu 200 g thịt cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để xem định lượng mới.
+Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, backend sẽ trả về thiếu 200 g thịt ba chỉ cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để gọi lại định lượng và dinh dưỡng mới từ backend.
 
-Ứng dụng chạy ngoại tuyến. Xác thực, API Go và model Qwen chưa được tích hợp.
+Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS, đồng thời giữ tủ lạnh, khẩu vị, sổ tay và cache đọc ngoại tuyến trên thiết bị. Xác thực tài khoản và đồng bộ đám mây theo user chưa triển khai ở backend.
+
+### Nền tảng xác thực email — mốc 1 và 2
+
+Đã có `data/auth` (DTO, policy, AuthApi, AuthRepository/RemoteAuthRepository),
+`data/network` (Retrofit/OkHttp, Moshi, lỗi có cấu trúc) và `AuthUiState` cho luồng email.
+Validation đăng ký dùng mật khẩu 15–128 Unicode code point, thống nhất với Go.
+HTTP client không log credential, tự retry POST hoặc đi theo redirect.
+
+Các lớp này được kiểm thử bằng MockWebServer; **chưa nối nút đăng ký/đăng nhập với server**.
+Giao diện vẫn ghi rõ bản xem trước. Màn xác minh email, ViewModel, TokenStore,
+SessionManager và điều hướng tài khoản thuộc các mốc sau.
+
+Debug và release cùng mặc định `https://api.hdatuan.dev/`. Đổi host bằng
+`-PAPI_BASE_URL=https://staging.example.com/`; debug local dùng
+`-PAPI_BASE_URL=http://10.0.2.2:8080/`. Kitchen và auth dùng chung URL và `ApiOrigin`
+để kiểm tra địa chỉ; build type không ghi đè cấu hình. Cleartext chỉ dành cho địa chỉ
+local ở debug; release yêu cầu HTTPS. Không có token hoặc secret trong BuildConfig.
+
+Fixture contract độc lập trong `app/src/test/resources/contracts/` phải khớp bản chuẩn
+ở repo backend `contracts/`. Chạy script backend `scripts/validate_auth_contract.py`
+với `--android ../ComNhaLaCanh` để kiểm tra cả OpenAPI và sự đồng nhất giữa hai repo.
 
 ## Thiết kế trải nghiệm
 
@@ -48,17 +69,18 @@ Phong cách **Warm Organic Minimalism** thể hiện qua nền kem, nâu đất,
 
 ## Kiến trúc ứng dụng
 
-Ứng dụng hiện gồm một module `app`, sử dụng `MainActivity` làm điểm khởi động và Jetpack Compose để xây dựng giao diện. Mã nguồn được tách theo trách nhiệm:
+Ứng dụng gồm một module `app`, áp dụng kiến trúc **MVVM + Repository Pattern + Unidirectional Data Flow** với Jetpack Compose, `StateFlow` và manual DI qua `AppContainer`:
 
 | Thành phần | Vai trò |
 |---|---|
-| `ui/auth` | Màn hình xác thực, điều hướng nội bộ và kiểm tra dữ liệu biểu mẫu |
-| `ui/components` | Các thành phần tái sử dụng: nút, ô nhập, đường phân cách |
-| `ui/theme` | Hệ thống màu, typography, hình dạng và khoảng cách |
-| `data/GuestKitchen.kt` | Dữ liệu khách trên máy, lưu bằng SharedPreferences |
-| `ui/fridge` | Nhập nguyên liệu, đổi đơn vị, đối sánh khẩu phần và xếp hạng bốn món mẫu |
-| `ui/home`, `ui/discover`, `ui/notebook`, `ui/profile` | Trang chủ và các tab chức năng |
-| `ui/recipe`, `ui/ai` | Công thức, bảng dinh dưỡng và hỏi đáp minh họa |
+| `data/remote` | `ApiClient` (Retrofit + OkHttp + Kotlinx Serialization), `KitchenApi`, `ChatApi`, DTOs và `ApiErrorParser` |
+| `data/local` | `KitchenLocalCache` (cache file JSON ngoại tuyến) và `SeedFallbackCatalog` (metadata tên/đơn vị bootstrap) |
+| `data/mapper` | `UnitMapper`, `TasteMapper` và mapper DTO → Domain model |
+| `data/repository` | `KitchenRepository`, `IngredientRepository`, `RecipeRepository`, `RecommendationRepository`, `ChatRepository` |
+| `data/GuestKitchen.kt`, `LegacyKitchenMigrator.kt` | Lưu trữ khách trên máy (`kitchen_v2`) và migration an toàn từ `kitchen_v1` |
+| `domain/model` | Domain models độc lập với Android Resource ID và `AppError` |
+| `di/AppContainer.kt` | Manual DI cung cấp singleton repositories và HTTP client |
+| `ui/*` | Compose screens + ViewModels (`HomeViewModel`, `DiscoverViewModel`, `FridgeViewModel`, `SuggestionViewModel`, `RecipeDetailViewModel`, `NotebookViewModel`, `ChatViewModel`) |
 | `res` và `assets` | Chuỗi giao diện, logo, icon, font và giấy phép tài nguyên |
 
 Logic kiểm tra biểu mẫu được tách khỏi phần trình bày để kiểm thử độc lập. Các thành phần giao diện có Compose Preview phục vụ quá trình phát triển.

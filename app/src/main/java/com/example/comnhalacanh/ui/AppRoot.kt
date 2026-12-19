@@ -8,11 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.ui.auth.AuthRoute
 import com.example.comnhalacanh.ui.home.MainScreen
 
 @Composable
-fun AppRoot(preferences: SharedPreferences? = null) {
+fun AppRoot(
+    preferences: SharedPreferences? = null,
+    container: AppContainer? = null,
+) {
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
     val screens = rememberSaveableStateHolder()
@@ -21,7 +25,11 @@ fun AppRoot(preferences: SharedPreferences? = null) {
         AuthRoute(onExplore = { explored = true; showAuth = false })
     } else {
         screens.SaveableStateProvider("main") {
-            MainScreen(preferences = preferences, onSignIn = { showAuth = true })
+            MainScreen(
+                preferences = preferences,
+                container = container,
+                onSignIn = { showAuth = true },
+            )
         }
     }
 }

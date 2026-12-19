@@ -2,7 +2,7 @@
 <resources>
     <string name="detail_back">Quay lại danh sách món</string>
     <string name="detail_title">Công thức bếp nhà</string>
-    <string name="detail_sample">CÔNG THỨC MẪU</string>
+    <string name="detail_sample">CÔNG THỨC BẾP NHÀ</string>
     <string name="detail_category">%1$s · Cơm nhà Việt</string>
     <string name="detail_ingredients">Nguyên liệu</string>
     <string name="detail_steps">Cách làm</string>

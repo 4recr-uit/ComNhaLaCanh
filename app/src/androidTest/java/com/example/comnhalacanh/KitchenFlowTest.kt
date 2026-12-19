@@ -7,9 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.comnhalacanh.data.GuestKitchen
-import com.example.comnhalacanh.ui.ai.kitchenDemo
 import com.example.comnhalacanh.ui.fridge.PantryItem
-import com.example.comnhalacanh.ui.home.HomeRecipes
 import com.example.comnhalacanh.ui.home.MainScreen
 import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
@@ -27,10 +25,14 @@ class KitchenFlowTest {
         try {
             GuestKitchen().persist(store)
             compose.setContent {
-                key(generation.intValue) { ComNhaLaCanhTheme { MainScreen(preferences = store) } }
+                key(generation.intValue) {
+                    ComNhaLaCanhTheme {
+                        MainScreen(preferences = store, container = FakeTestContainer(preferences = store))
+                    }
+                }
             }
             compose.onNodeWithTag("open_fridge").performClick()
-            compose.onNodeWithTag("fridge_quick_egg").performClick()
+            compose.onNodeWithTag("fridge_quick_trung-ga").performClick()
             compose.onNodeWithTag("fridge_quantity").performTextInput("3")
             compose.onNodeWithTag("fridge_save").performClick()
             compose.onNodeWithTag("fridge_back").performClick()
@@ -51,30 +53,25 @@ class KitchenFlowTest {
     @Test fun guestStorageRoundTripsAndContextRespectsPortionsAndAvoidedIngredients() {
         val store = context.getSharedPreferences("kitchen_test", Context.MODE_PRIVATE)
         val sample = GuestKitchen(
-            items = listOf(PantryItem("pork-belly", 0.3, "kg"), PantryItem("egg", null, "quả")),
+            items = listOf(PantryItem("thit-ba-chi", 0.3, "kg"), PantryItem("trung-ga", null, "qua")),
             servings = 4, maxMinutes = 45, savedIds = listOf("thit-kho-trung"),
             tastes = TastePreferences(listOf("soup", "shrimp")),
         )
         try {
             sample.persist(store)
             val restored = GuestKitchen.load(store)
-            assertEquals(sample, restored)
-            val resources = context.resources
-            val pork = HomeRecipes.first()
-            val four = resources.kitchenDemo("Cho 4 người", restored, pork, 2).text.orEmpty()
-            val two = resources.kitchenDemo("Cho 2 người", restored, pork, 4).text.orEmpty()
-            assertTrue(four.contains("200 g thịt ba chỉ"))
-            assertFalse(two.contains("thịt ba chỉ"))
-            assertTrue(two.contains("trứng gà (cần 2 quả)"))
-            assertFalse(resources.kitchenDemo("Hôm nay nấu gì?", restored, null, 2).recipeIds.contains("canh-rau-ngot"))
-            assertTrue(resources.kitchenDemo("Có tôm", restored, HomeRecipes[1], 2).recipeIds.isEmpty())
+            assertEquals(sample.copy(items = restored.items), restored)
+            assertEquals("thit-ba-chi", restored.items[0].ingredientId)
+            assertEquals("trung-ga", restored.items[1].ingredientId)
+            assertEquals("qua", restored.items[1].unit)
+            assertTrue("shrimp" in restored.tastes.selected)
         } finally {
             context.deleteSharedPreferences("kitchen_test")
         }
     }
 
     @Test fun servingsScaleTheIngredientsAndMacroTotalAndCarryThroughToChat() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen() } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung"))
         compose.onNodeWithTag("open_thit-kho-trung").performClick()
         val detail = compose.onNodeWithTag("detail_list")

@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
@@ -27,11 +26,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
+import com.example.comnhalacanh.ui.components.CacheNoticeBanner
+import com.example.comnhalacanh.ui.components.InlineErrorCard
+import com.example.comnhalacanh.ui.components.InlineLoadingCard
 import com.example.comnhalacanh.ui.components.RecipeRow
-import com.example.comnhalacanh.ui.home.HomeRecipe
-import com.example.comnhalacanh.ui.home.HomeRecipes
-import com.example.comnhalacanh.ui.recipe.SampleRecipeDetails
 import com.example.comnhalacanh.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -40,23 +40,42 @@ private val categories = listOf(R.string.discover_all, R.string.discover_main, R
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverScreen(
-    query: String,
-    filters: RecipeFilters,
+    uiState: DiscoverUiState,
     savedIds: List<String>,
     listState: LazyListState,
     onQueryChange: (String) -> Unit,
     onFiltersChange: (RecipeFilters) -> Unit,
-    onSave: (HomeRecipe) -> Unit,
-    onOpen: (HomeRecipe) -> Unit,
+    onDraftFilterChange: (RecipeFilters?) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onSave: (RecipeSummary) -> Unit,
+    onOpen: (RecipeSummary) -> Unit,
 ) {
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val searchable = HomeRecipes.map { recipe ->
-        val ingredients = SampleRecipeDetails[recipe.id]?.let { stringArrayResource(it.ingredients).joinToString(" ") }.orEmpty()
-        SearchableRecipe(recipe, stringResource(recipe.title) + " " + recipe.searchIngredients + " " + ingredients)
+    val query = uiState.query
+    val filters = uiState.filters
+    val results = uiState.recipes
+    val totalCount = if (uiState.total > 0 || results.isEmpty()) uiState.total else results.size
+
+    // Trigger cursor pagination near end of list.
+    val shouldLoadMore by remember(uiState.nextCursor, uiState.isLoading, uiState.isLoadingMore, uiState.loadMoreError) {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val totalItems = layoutInfo.totalItemsCount
+            uiState.nextCursor != null &&
+                !uiState.isLoading &&
+                !uiState.isLoadingMore &&
+                uiState.loadMoreError == null &&
+                totalItems > 0 &&
+                lastVisible >= totalItems - 3
+        }
     }
-    val results = searchRecipes(searchable, query, filters, savedIds)
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) onLoadMore()
+    }
 
     fun changeFilters(value: RecipeFilters) {
         focus.clearFocus()
@@ -89,11 +108,14 @@ fun DiscoverScreen(
                 label = { Text(stringResource(R.string.discover_search)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                 trailingIcon = if (query.isNotEmpty()) {
-                    { IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag("clear_query")) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.discover_clear_query))
-                    } }
+                    {
+                        IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag("clear_query")) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.discover_clear_query))
+                        }
+                    }
                 } else null,
-                singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                singleLine = true,
+                shape = MaterialTheme.shapes.extraLarge,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().testTag("recipe_search"),
@@ -105,7 +127,8 @@ fun DiscoverScreen(
         item("toolbar") {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalButton(
@@ -118,8 +141,9 @@ fun DiscoverScreen(
                     Text(if (filters.activeCount == 0) stringResource(R.string.discover_filter) else stringResource(R.string.discover_filter_count, filters.activeCount))
                 }
                 Text(
-                    pluralStringResource(R.plurals.discover_results, results.size, results.size),
-                    style = MaterialTheme.typography.labelMedium, color = TextSecondary,
+                    pluralStringResource(R.plurals.discover_results, totalCount, totalCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
                     modifier = Modifier.testTag("result_count").semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
@@ -132,23 +156,55 @@ fun DiscoverScreen(
                 }
             }
         }
-        if (results.isEmpty()) {
-            item("empty") {
-                Surface(color = OrganicPeach, shape = MaterialTheme.shapes.large) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_search), null, tint = BrandTerracotta, modifier = Modifier.size(36.dp))
-                        Text(stringResource(R.string.discover_no_results), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                        Text(stringResource(R.string.discover_empty_hint), style = MaterialTheme.typography.bodyMedium, color = TextSecondary, textAlign = TextAlign.Center)
-                        BrandPrimaryButton(stringResource(R.string.discover_clear_all), ::clearAll, modifier = Modifier.testTag("clear_discovery"), trailingIcon = null)
+        if (uiState.isFromCache) {
+            item("cache_banner") { CacheNoticeBanner() }
+        }
+        when {
+            uiState.isLoading && results.isEmpty() -> {
+                item("loading") { InlineLoadingCard(stringResource(R.string.common_loading)) }
+            }
+            uiState.error != null && results.isEmpty() -> {
+                item("error") {
+                    InlineErrorCard(
+                        message = uiState.error.userMessage,
+                        onRetry = if (uiState.error.retryable) onRetry else null,
+                        retryTag = "discover_retry",
+                    )
+                }
+            }
+            results.isEmpty() -> {
+                item("empty") {
+                    Surface(color = OrganicPeach, shape = MaterialTheme.shapes.large) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_search), null, tint = BrandTerracotta, modifier = Modifier.size(36.dp))
+                            Text(stringResource(R.string.discover_no_results), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.discover_empty_hint), style = MaterialTheme.typography.bodyMedium, color = TextSecondary, textAlign = TextAlign.Center)
+                            BrandPrimaryButton(stringResource(R.string.discover_clear_all), ::clearAll, modifier = Modifier.testTag("clear_discovery"), trailingIcon = null)
+                        }
                     }
                 }
             }
-        } else {
-            items(results, key = { it.id }) { recipe ->
-                RecipeRow(recipe, recipe.id in savedIds, { onSave(recipe) }, { focus.clearFocus(); onOpen(recipe) })
+            else -> {
+                items(results, key = { it.id }) { recipe ->
+                    RecipeRow(recipe, recipe.id in savedIds, { onSave(recipe) }, { focus.clearFocus(); onOpen(recipe) })
+                }
+                if (uiState.isLoadingMore) {
+                    item("loading_more") {
+                        InlineLoadingCard(stringResource(R.string.discover_loading_more))
+                    }
+                } else if (uiState.loadMoreError != null) {
+                    item("load_more_error") {
+                        InlineErrorCard(
+                            message = stringResource(R.string.discover_load_more_error),
+                            onRetry = onLoadMore,
+                            retryTag = "discover_load_more_retry",
+                        )
+                    }
+                }
             }
         }
         item("footnote") {
@@ -157,9 +213,18 @@ fun DiscoverScreen(
     }
     if (showFilters) {
         RecipeFilterSheet(
-            applied = filters, query = query, recipes = searchable, savedIds = savedIds,
-            onDismiss = { showFilters = false },
-            onApply = { changeFilters(it); showFilters = false },
+            applied = filters,
+            previewCount = uiState.draftPreviewCount ?: totalCount,
+            onDraftChange = onDraftFilterChange,
+            onDismiss = {
+                onDraftFilterChange(null)
+                showFilters = false
+            },
+            onApply = {
+                onDraftFilterChange(null)
+                changeFilters(it)
+                showFilters = false
+            },
         )
     }
 }
@@ -170,7 +235,8 @@ private fun CategoryChips(selected: Int, onSelect: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         categories.forEach { category ->
             FilterChip(
-                selected = selected == category, onClick = { onSelect(category) },
+                selected = selected == category,
+                onClick = { onSelect(category) },
                 label = { Text(stringResource(category)) },
                 modifier = Modifier.testTag("category_$category"),
             )
@@ -182,7 +248,9 @@ private fun CategoryChips(selected: Int, onSelect: (Int) -> Unit) {
 private fun RemovableFilter(label: String, onRemove: () -> Unit) {
     val action = stringResource(R.string.discover_remove_filter, label)
     InputChip(
-        selected = true, onClick = onRemove, label = { Text(label) },
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label) },
         trailingIcon = { Icon(painterResource(R.drawable.ic_close), null, modifier = Modifier.size(16.dp)) },
         modifier = Modifier.semantics { contentDescription = action },
     )
@@ -191,15 +259,20 @@ private fun RemovableFilter(label: String, onRemove: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RecipeFilterSheet(
-    applied: RecipeFilters, query: String, recipes: List<SearchableRecipe>, savedIds: List<String>,
-    onDismiss: () -> Unit, onApply: (RecipeFilters) -> Unit,
+    applied: RecipeFilters,
+    previewCount: Int,
+    onDraftChange: (RecipeFilters?) -> Unit,
+    onDismiss: () -> Unit,
+    onApply: (RecipeFilters) -> Unit,
 ) {
     var category by rememberSaveable { mutableIntStateOf(applied.category) }
     var minutes by rememberSaveable { mutableIntStateOf(applied.maxMinutes) }
     var savedOnly by rememberSaveable { mutableStateOf(applied.savedOnly) }
     var quickest by rememberSaveable { mutableStateOf(applied.quickestFirst) }
     val draft = RecipeFilters(category, minutes, savedOnly, quickest)
-    val count = searchRecipes(recipes, query, draft, savedIds).size
+    LaunchedEffect(draft) {
+        onDraftChange(draft)
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -223,7 +296,8 @@ private fun RecipeFilterSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(0, 15, 30, 60).forEach { limit ->
                         FilterChip(
-                            selected = minutes == limit, onClick = { minutes = limit },
+                            selected = minutes == limit,
+                            onClick = { minutes = limit },
                             label = { Text(if (limit == 0) stringResource(R.string.discover_any_time) else stringResource(R.string.discover_max_minutes, limit)) },
                             modifier = Modifier.testTag("duration_$limit"),
                         )
@@ -247,7 +321,7 @@ private fun RecipeFilterSheet(
                 TextButton(onClick = { category = R.string.discover_all; minutes = 0; savedOnly = false; quickest = false }, modifier = Modifier.testTag("reset_filters")) {
                     Text(stringResource(R.string.discover_reset_filters))
                 }
-                BrandPrimaryButton(stringResource(R.string.discover_apply, count), { onApply(draft) }, modifier = Modifier.testTag("apply_filters"), trailingIcon = null)
+                BrandPrimaryButton(stringResource(R.string.discover_apply, previewCount), { onApply(draft) }, modifier = Modifier.testTag("apply_filters"), trailingIcon = null)
             }
         }
     }
@@ -263,6 +337,17 @@ private fun FilterHeading(label: String) {
 @Composable
 private fun DiscoverPreview() {
     ComNhaLaCanhTheme {
-        DiscoverScreen("", RecipeFilters(), emptyList(), rememberLazyListState(), {}, {}, {}, {})
+        DiscoverScreen(
+            uiState = DiscoverUiState(isLoading = false),
+            savedIds = emptyList(),
+            listState = rememberLazyListState(),
+            onQueryChange = {},
+            onFiltersChange = {},
+            onDraftFilterChange = {},
+            onRetry = {},
+            onLoadMore = {},
+            onSave = {},
+            onOpen = {},
+        )
     }
 }

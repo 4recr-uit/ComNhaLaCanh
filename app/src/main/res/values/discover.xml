@@ -18,7 +18,9 @@
     <string name="discover_clear_query">Xóa từ khóa</string>
     <string name="discover_close_filters">Đóng bộ lọc</string>
     <string name="discover_remove_filter">Bỏ lọc: %1$s</string>
-    <string name="discover_sample">Công thức mẫu · Tìm cảm hứng cho bữa cơm nhà</string>
+    <string name="discover_sample">Tìm cảm hứng cho bữa cơm nhà</string>
+    <string name="discover_loading_more">Đang tải thêm công thức…</string>
+    <string name="discover_load_more_error">Chưa tải được thêm công thức.</string>
     <string name="discover_empty_hint">Thử bớt điều kiện hoặc tìm một nguyên liệu khác, như tỏi hay cà chua.</string>
     <plurals name="discover_results">
         <item quantity="other">%1$d công thức</item>
