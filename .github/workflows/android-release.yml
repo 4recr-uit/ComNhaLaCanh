@@ -1,0 +1,150 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Build Signed Release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release tag
+        run: |
+          set -euo pipefail
+          
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag. Expected format: v1.0.0"
+            exit 1
+          fi
+          
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Release commit must belong to main"
+            exit 1
+          fi
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant Gradle permission
+        run: chmod +x gradlew
+
+      - name: Run Android Lint
+        run: ./gradlew lintDebug
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: |
+          set -euo pipefail
+          
+          : "${KEYSTORE_BASE64:?Missing keystore}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing store password}"
+          : "${ANDROID_KEY_ALIAS:?Missing key alias}"
+          : "${ANDROID_KEY_PASSWORD:?Missing key password}"
+          
+          umask 077
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          
+          ./gradlew assembleRelease --no-configuration-cache
+
+      - name: Verify Release APK Signature
+        run: |
+          set -euo pipefail
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+
+          "$APKSIGNER" verify --verbose --print-certs \
+            app/build/outputs/apk/release/app-release.apk
+
+      - name: Validate APK version
+        run: |
+          set -euo pipefail
+
+          AAPT=$(find "$ANDROID_HOME/build-tools" \
+            -type f -name aapt | sort -V | tail -n 1)
+
+          APK_VERSION=$("$AAPT" dump badging \
+            app/build/outputs/apk/release/app-release.apk \
+            | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")
+
+          EXPECTED_VERSION="${GITHUB_REF_NAME#v}"
+
+          if [[ "$APK_VERSION" != "$EXPECTED_VERSION" ]]; then
+            echo "APK versionName must match release tag"
+            echo "APK version: $APK_VERSION"
+            echo "Expected: $EXPECTED_VERSION"
+            exit 1
+          fi
+
+      - name: Rename Release APK
+        run: |
+          mkdir -p dist
+
+          cp app/build/outputs/apk/release/app-release.apk \
+            "dist/ComNhaLaCanh-${GITHUB_REF_NAME}.apk"
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-apk
+          path: dist/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  publish-release:
+    name: Public GitHub Release
+    needs: build-release
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Signed APK
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-apk
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/ComNhaLaCanh-${GITHUB_REF_NAME}.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Com Nha La Canh $GITHUB_REF_NAME" \
+            --generate-notes
