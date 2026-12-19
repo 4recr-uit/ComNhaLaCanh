@@ -51,9 +51,11 @@ Các lớp này được kiểm thử bằng MockWebServer; **chưa nối nút �
 Giao diện vẫn ghi rõ bản xem trước. Màn xác minh email, ViewModel, TokenStore,
 SessionManager và điều hướng tài khoản thuộc các mốc sau.
 
-Debug dùng `http://10.0.2.2:8080/`; cleartext chỉ được phép trên các địa chỉ local
-trong cấu hình debug. Release yêu cầu HTTPS và chưa cấu hình host; khởi tạo API client
-khi URL còn trống sẽ bị từ chối. Không có token hoặc secret trong BuildConfig.
+Debug và release cùng mặc định `https://api.hdatuan.dev/`. Đổi host bằng
+`-PAPI_BASE_URL=https://staging.example.com/`; debug local dùng
+`-PAPI_BASE_URL=http://10.0.2.2:8080/`. Kitchen và auth dùng chung URL và `ApiOrigin`
+để kiểm tra địa chỉ; build type không ghi đè cấu hình. Cleartext chỉ dành cho địa chỉ
+local ở debug; release yêu cầu HTTPS. Không có token hoặc secret trong BuildConfig.
 
 Fixture contract độc lập trong `app/src/test/resources/contracts/` phải khớp bản chuẩn
 ở repo backend `contracts/`. Chạy script backend `scripts/validate_auth_contract.py`

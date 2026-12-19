@@ -118,9 +118,9 @@ fun NotebookScreen(
                     onAction = { focus.clearFocus(); onExplore() },
                 )
             }
-        } else if (uiState.isLoading && savedRecipes.isEmpty()) {
+        } else if (uiState.isLoading) {
             item("loading") { InlineLoadingCard(stringResource(R.string.common_loading)) }
-        } else if (uiState.error != null && savedRecipes.isEmpty()) {
+        } else if (uiState.error != null) {
             item("error") {
                 InlineErrorCard(
                     message = uiState.error.userMessage,

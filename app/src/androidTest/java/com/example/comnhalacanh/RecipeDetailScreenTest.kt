@@ -49,6 +49,10 @@ class RecipeDetailScreenTest {
             val manager = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
             manager.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
         }
+        // "dầu ăn" + "dễ thương" in the greens recipe also match the backend's term search.
+        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("result_count"))
+        compose.awaitAssertion { compose.onNodeWithTag("result_count").assertTextEquals("2 công thức") }
+        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_dau-hu"))
         compose.onNodeWithTag("open_dau-hu").performClick()
         compose.onNodeWithTag("detail_name").assertTextEquals("Đậu hũ sốt cà chua")
         compose.onNodeWithTag("detail_list").performScrollToNode(hasText("Đậu hũ chiên"))

@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -24,16 +26,15 @@ android {
             ?.takeIf { it.isNotEmpty() }
             ?.let { if (it.endsWith("/")) it else "$it/" }
             ?: "https://api.hdatuan.dev/"
+        val apiOrigin = URI(configuredBaseUrl)
+        require(apiOrigin.scheme in setOf("https", "http") && apiOrigin.host != null &&
+            apiOrigin.rawUserInfo == null && apiOrigin.rawQuery == null && apiOrigin.rawFragment == null &&
+            apiOrigin.rawPath == "/") { "API_BASE_URL must be an HTTP(S) origin without credentials, query or fragment" }
         buildConfigField("String", "API_BASE_URL", "\"$configuredBaseUrl\"")
     }
 
     buildTypes {
-        debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
-        }
         release {
-            // No production host has been configured. Fail closed when creating the client.
-            buildConfigField("String", "API_BASE_URL", "\"\"")
             optimization {
                 enable = false
             }
@@ -52,15 +53,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
-    implementation(libs.retrofit.core)
     implementation(libs.retrofit.moshi)
-    implementation(libs.okhttp.core)
     implementation(libs.moshi.kotlin)
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.kotlinx.coroutines.test)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

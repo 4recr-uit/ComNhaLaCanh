@@ -28,8 +28,8 @@ class KitchenApiMockWebServerTest {
     @Before
     fun setUp() {
         server = MockWebServer()
-        server.start()
-        client = ApiClient(server.url("/").toString())
+        server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
+        client = ApiClient("http://127.0.0.1:${server.port}/")
     }
 
     @After

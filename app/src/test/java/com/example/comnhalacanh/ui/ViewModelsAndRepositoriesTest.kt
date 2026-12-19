@@ -327,4 +327,49 @@ class ViewModelsAndRepositoriesTest {
         assertEquals(listOf("thit-kho-trung"), vm.uiState.value.savedRecipes.map { it.id })
         assertEquals(listOf("mon-da-xoa"), vm.uiState.value.missingIds)
     }
+
+    @Test
+    fun notebookSearchUsesIngredientsWithinSavedIdsAndIgnoresOldQuery() = runTest(testDispatcher) {
+        Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        val kitchen = FakeKitchenRepo(GuestKitchen(savedIds = listOf("pork", "soup")))
+        val pork = RecipeSummary("pork", "Thịt kho trứng")
+        val soup = RecipeSummary("soup", "Canh rau ngót")
+        var failSearch = false
+        val requests = mutableListOf<Pair<String, List<String>?>>()
+        val repo = object : RecipeRepository {
+            override val knownRecipes = MutableStateFlow(mapOf("pork" to pork, "soup" to soup))
+            override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(listOf(pork, soup), emptyList()))
+            override suspend fun getRecipeDetail(id: String, servings: Int?) = throw UnsupportedOperationException()
+            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int): CachedData<RecipePage> {
+                requests += query to ids
+                if (failSearch) throw AppException(AppError(AppErrorKind.Offline, userMessage = "Offline", isOffline = true))
+                if (query == "slow") delay(1000)
+                val result = if (query == "nuoc dua") pork else soup
+                return CachedData(RecipePage(listOf(result, RecipeSummary("unsaved", "Unrelated"))))
+            }
+        }
+        val vm = NotebookViewModel(kitchen, repo)
+        advanceUntilIdle()
+        vm.onQueryChange("nuoc dua")
+        advanceUntilIdle()
+        assertEquals(listOf("pork"), vm.uiState.value.filteredRecipes.map { it.id })
+        assertEquals(listOf("pork", "soup"), requests.last().second)
+        vm.onQueryChange("slow")
+        advanceTimeBy(400)
+        vm.onQueryChange("canh")
+        advanceUntilIdle()
+        assertEquals("canh", vm.uiState.value.query)
+        assertEquals(listOf("soup"), vm.uiState.value.filteredRecipes.map { it.id })
+        failSearch = true
+        vm.onQueryChange("offline")
+        advanceUntilIdle()
+        assertNotNull(vm.uiState.value.error)
+        assertTrue(vm.uiState.value.filteredRecipes.isEmpty())
+        assertEquals(listOf("pork", "soup"), kitchen.kitchen.value.savedIds)
+        vm.onQueryChange("")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.error)
+        assertEquals(2, vm.uiState.value.filteredRecipes.size)
+        assertFalse(vm.uiState.value.isLoading)
+    }
 }

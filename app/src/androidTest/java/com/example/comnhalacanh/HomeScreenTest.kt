@@ -36,7 +36,7 @@ class HomeScreenTest {
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
         compose.onNodeWithText("Đậu hũ sốt cà chua").assertExists()
-        compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist()
+        compose.awaitAssertion { compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist() }
     }
 
     @Test fun tastesAreOnlyAppliedOnSave() {

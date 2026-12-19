@@ -4,7 +4,6 @@ import com.example.comnhalacanh.BuildConfig
 import com.example.comnhalacanh.data.auth.AuthApi
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okio.BufferedSink
@@ -22,13 +21,7 @@ object ApiClient {
         client: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS).callTimeout(20, TimeUnit.SECONDS).build(),
     ): AuthApi {
-        require(baseUrl.isNotBlank()) { "API base URL has not been configured" }
-        val url = baseUrl.toHttpUrl()
-        val local = url.host in setOf("10.0.2.2", "localhost", "127.0.0.1", "::1")
-        require(url.isHttps || (allowLocalHttp && local)) { "HTTPS is required outside local development" }
-        require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null && url.encodedPath == "/") {
-            "API base URL must be an origin without credentials, query or fragment"
-        }
+        val url = ApiOrigin.parse(baseUrl, allowLocalHttp)
         val authClient = client.newBuilder().retryOnConnectionFailure(false)
             .followRedirects(false).followSslRedirects(false).cache(null)
             .addInterceptor { chain ->

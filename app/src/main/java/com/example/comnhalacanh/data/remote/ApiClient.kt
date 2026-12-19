@@ -1,6 +1,7 @@
 package com.example.comnhalacanh.data.remote
 
 import com.example.comnhalacanh.BuildConfig
+import com.example.comnhalacanh.data.network.ApiOrigin
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -23,7 +24,7 @@ val KitchenJson: Json = Json {
 class ApiClient(
     baseUrl: String = BuildConfig.API_BASE_URL,
 ) {
-    private val normalizedBaseUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
+    private val normalizedBaseUrl = ApiOrigin.parse(baseUrl, allowLocalHttp = BuildConfig.DEBUG)
 
     val baseOkHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

@@ -35,7 +35,7 @@ class NotebookScreenTest {
         compose.onNodeWithTag("notebook_count").assertTextEquals("0 món đã lưu")
         compose.onNodeWithTag("notebook_empty").assertExists()
         compose.onNodeWithTag("notebook_search").assertDoesNotExist()
-        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action"))
+        compose.awaitAssertion { compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action")) }
         compose.onNodeWithTag("notebook_empty_action").performClick()
         compose.onNodeWithTag("tab_Discover").assertIsSelected()
         compose.onNodeWithTag("result_count").assertTextEquals("5 công thức")
@@ -46,17 +46,18 @@ class NotebookScreenTest {
         saveFromHome("thit-kho-trung", "canh-rau-ngot")
         compose.onNodeWithTag("notebook_search").performTextInput("NUOC   DUA")
         compose.onNodeWithTag("notebook_search").performImeAction()
-        compose.onNodeWithTag("notebook_results").assertTextEquals("Kết quả: 1 / 2 món đã lưu")
+        compose.awaitAssertion { compose.onNodeWithTag("notebook_results").assertTextEquals("Kết quả: 1 / 2 món đã lưu") }
         compose.onNodeWithTag("open_thit-kho-trung").assertExists()
         compose.onNodeWithTag("open_canh-rau-ngot").assertDoesNotExist()
         compose.onNodeWithTag("notebook_search").performTextReplacement("dau hu")
         compose.onNodeWithTag("notebook_search").performImeAction()
-        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action"))
+        compose.awaitAssertion { compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action")) }
         compose.onNodeWithTag("notebook_no_matches").assertExists()
         compose.onNodeWithTag("notebook_empty").assertDoesNotExist()
         compose.onNodeWithTag("notebook_empty_action").performClick()
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_count"))
         compose.onNodeWithTag("notebook_count").assertTextEquals("2 món đã lưu")
+        compose.awaitAssertion { compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung")) }
         compose.onNodeWithTag("open_thit-kho-trung").assertExists()
     }
 
@@ -135,9 +136,9 @@ class NotebookScreenTest {
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_search"))
         compose.onNodeWithTag("notebook_search").performTextInput("banh")
         compose.onNodeWithTag("notebook_search").performImeAction()
-        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action"))
+        compose.awaitAssertion { compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("notebook_empty_action")) }
         compose.onNodeWithTag("notebook_empty_action").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung"))
+        compose.awaitAssertion { compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung")) }
         compose.onNodeWithTag("open_thit-kho-trung").performClick()
         compose.onNodeWithTag("recipe_detail").assertExists()
     }

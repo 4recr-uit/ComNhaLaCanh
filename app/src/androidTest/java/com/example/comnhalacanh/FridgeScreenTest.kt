@@ -47,7 +47,7 @@ class FridgeScreenTest {
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasText("Tủ lạnh đang chờ bạn"))
         compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_search"))
         compose.onNodeWithTag("fridge_add_search").performTextInput("rau muong")
-        compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_rau-muong"))
+        compose.awaitAssertion { compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_rau-muong")) }
         compose.onNodeWithTag("fridge_add_rau-muong").performClick()
         compose.onNodeWithTag("fridge_save").performClick()
 
