@@ -18,8 +18,14 @@ android {
         applicationId = "com.example.comnhalacanh"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers
+            .gradleProperty("appVersionCode")
+            .map { it.toInt() }
+            .getOrElse(1)
+
+        versionName = providers
+            .gradleProperty("appVersionName")
+            .getOrElse("0.0.0-dev")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

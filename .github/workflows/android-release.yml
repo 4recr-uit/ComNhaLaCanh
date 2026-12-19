@@ -25,11 +25,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Validate release tag
+      - name: Validate tag and prepare version
         run: |
           set -euo pipefail
           
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          PATTERN='^v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$'
+          
+          if [[ "$GITHUB_REF_NAME" =~ $PATTERN ]]; then
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PATCH="${BASH_REMATCH[3]}"
+          else
             echo "Invalid tag. Expected format: v1.0.0"
             exit 1
           fi
@@ -38,6 +44,20 @@ jobs:
             echo "Release commit must belong to main"
             exit 1
           fi
+          
+          VERSION_NAME="${GITHUB_REF_NAME#v}"
+          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH + 1))
+          
+          if (( VERSION_CODE > 2100000000 )); then
+            echo "Version code exceeds maximum allowed value"
+            exit 1
+          fi
+          
+          echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          
+          echo "Version name: $VERSION_NAME"
+          echo "Version code: $VERSION_CODE"
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -77,7 +97,10 @@ jobs:
           
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           
-          ./gradlew assembleRelease --no-configuration-cache
+          ./gradlew assembleRelease \
+            --no-configuration-cache \
+            -PappVersionName="$APP_VERSION_NAME" \
+            -PappVersionCode="$APP_VERSION_CODE"
 
       - name: Verify Release APK Signature
         run: |
@@ -95,18 +118,29 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" \
             -type f -name aapt | sort -V | tail -n 1)
 
-          APK_VERSION=$("$AAPT" dump badging \
-            app/build/outputs/apk/release/app-release.apk \
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+
+          APK_INFO=$("$AAPT" dump badging "$APK_PATH")
+
+          APK_VERSION_NAME=$(echo "$APK_INFO" \
             | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")
 
-          EXPECTED_VERSION="${GITHUB_REF_NAME#v}"
+          APK_VERSION_CODE=$(echo "$APK_INFO" \
+            | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p")
 
-          if [[ "$APK_VERSION" != "$EXPECTED_VERSION" ]]; then
-            echo "APK versionName must match release tag"
-            echo "APK version: $APK_VERSION"
-            echo "Expected: $EXPECTED_VERSION"
+          if [[ "$APK_VERSION_NAME" != "$APP_VERSION_NAME" ]]; then
+            echo "Version name mismatch"
             exit 1
           fi
+
+          if [[ "$APK_VERSION_CODE" != "$APP_VERSION_CODE" ]]; then
+            echo "Version code mismatch"
+            exit 1
+          fi
+
+          echo "APK version verified successfully"
+          echo "Version name: $APK_VERSION_NAME"
+          echo "Version code: $APK_VERSION_CODE"
 
       - name: Rename Release APK
         run: |
