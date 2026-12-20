@@ -30,10 +30,15 @@ class DefaultAppContainer(
     context: Context? = null,
     preferences: SharedPreferences? = null,
     baseUrl: String = BuildConfig.API_BASE_URL,
+    accountId: String? = null,
 ) : AppContainer {
+    init { require(accountId == null || Regex("[0-9a-fA-F-]{36}").matches(accountId)) }
     private val appContext = context?.applicationContext
-    private val prefs = preferences ?: appContext?.getSharedPreferences(GuestKitchen.STORE, Context.MODE_PRIVATE)
-    private val cacheDir = appContext?.let { File(it.filesDir, "kitchen_cache") }
+    private val prefs = preferences ?: appContext?.getSharedPreferences(
+        if (accountId == null) GuestKitchen.STORE else "kitchen_user_$accountId", Context.MODE_PRIVATE)
+    private val cacheDir = appContext?.let {
+        if (accountId == null) File(it.filesDir, "kitchen_cache") else File(it.noBackupFilesDir, "account_cache/$accountId")
+    }
     private val localCache = KitchenLocalCache(cacheDir)
     private val apiClient = ApiClient(baseUrl)
 

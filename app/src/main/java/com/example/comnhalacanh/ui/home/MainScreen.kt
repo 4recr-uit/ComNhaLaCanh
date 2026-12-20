@@ -72,6 +72,9 @@ fun MainScreen(
     preferences: SharedPreferences? = null,
     container: AppContainer? = null,
     onSignIn: () -> Unit = {},
+    user: com.example.comnhalacanh.data.auth.AuthUser? = null,
+    onLogout: () -> Unit = {},
+    sessionMessage: String? = null,
 ) {
     val context = LocalContext.current
     val resolvedContainer = remember(container, preferences, context) {
@@ -406,6 +409,9 @@ fun MainScreen(
                     onEditTaste = { tasteEditor = true },
                     onNotebook = { tab = MainTab.Notebook },
                     onSignIn = onSignIn,
+                    user = user,
+                    onLogout = onLogout,
+                    sessionMessage = sessionMessage,
                 )
             } else {
                 LazyColumn(

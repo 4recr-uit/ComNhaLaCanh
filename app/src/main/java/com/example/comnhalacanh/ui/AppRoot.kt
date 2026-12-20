@@ -3,6 +3,23 @@ package com.example.comnhalacanh.ui
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.comnhalacanh.di.DefaultAppContainer
+import com.example.comnhalacanh.ui.auth.AuthViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,19 +34,59 @@ fun AppRoot(
     preferences: SharedPreferences? = null,
     container: AppContainer? = null,
 ) {
+    val context = LocalContext.current
+    val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext))
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, auth) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) auth.setForeground(true)
+            if (event == Lifecycle.Event.ON_STOP) auth.setForeground(false)
+        }
+        lifecycle.addObserver(observer)
+        auth.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        onDispose { lifecycle.removeObserver(observer); auth.setForeground(false) }
+    }
+    val session by auth.state.collectAsStateWithLifecycle()
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
-    val screens = rememberSaveableStateHolder()
-    BackHandler(enabled = showAuth && explored) { showAuth = false }
-    if (showAuth) {
-        AuthRoute(onExplore = { explored = true; showAuth = false })
-    } else {
-        screens.SaveableStateProvider("main") {
-            MainScreen(
-                preferences = preferences,
-                container = container,
-                onSignIn = { showAuth = true },
-            )
+    var previousUser by remember { mutableStateOf<String?>(null) }
+    val userId = session.user?.id
+    LaunchedEffect(userId) {
+        if (userId != null) { showAuth = false; explored = true }
+        else if (previousUser != null) { showAuth = true }
+        previousUser = userId
+    }
+    BackHandler(enabled = showAuth && explored && !session.busy) { showAuth = false }
+    if (session.restoring) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val resolvedContainer = remember(userId, container, preferences) {
+        if (userId == null) container ?: DefaultAppContainer(context, preferences)
+        else DefaultAppContainer(context = context, accountId = userId)
+    }
+    // Dispose ViewModels and screen state on an account switch.
+    key(userId ?: "guest") {
+        val owner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+        DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+        val screens = rememberSaveableStateHolder()
+        if (showAuth) {
+            AuthRoute(onExplore = { explored = true; showAuth = false },
+                onGoogleSignIn = { auth.signIn(context) },
+                onLogin = auth::login,
+                onRegister = auth::register,
+                onClearMessage = auth::clearMessage,
+                busy = session.busy,
+                operation = session.operation,
+                message = session.message,
+                failure = session.failure)
+        } else {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                screens.SaveableStateProvider("main") {
+                    MainScreen(container = resolvedContainer, onSignIn = { showAuth = true },
+                        user = session.user, onLogout = auth::logout, sessionMessage = session.message)
+                }
+            }
         }
     }
 }

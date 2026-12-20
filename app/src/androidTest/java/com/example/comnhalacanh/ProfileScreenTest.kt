@@ -129,7 +129,7 @@ class ProfileScreenTest {
         compose.onNodeWithTag("taste_save").performClick()
         compose.onNodeWithTag("profile_list").performScrollToNode(hasTestTag("profile_sign_in"))
         compose.onNodeWithTag("profile_sign_in").performClick()
-        compose.onNodeWithText("Chào mừng bạn trở về").assertExists()
+        compose.onNodeWithTag("google_sign_in").assertExists()
         pressBack()
         compose.onNodeWithTag("tab_Profile").assertIsSelected()
         summary("Ít cay")

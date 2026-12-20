@@ -28,7 +28,7 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 | Tính năng | Trải nghiệm hướng đến | Trạng thái |
 |---|---|---|
-| Tài khoản | Đăng nhập, đăng ký và khôi phục mật khẩu | Đã có giao diện, điều hướng và kiểm tra biểu mẫu (chế độ khách `Khám phá trước`) |
+| Tài khoản | Đăng ký/đăng nhập email, đăng nhập Google, khôi phục phiên và đăng xuất | Android + Go auth dùng chung session; vẫn có chế độ khách `Khám phá trước` |
 | Tủ lạnh | Tìm nguyên liệu từ API, thêm, sửa, xóa, chọn số người và thời gian nấu | Lưu trên thiết bị (`kitchen_v2` đã migration từ `kitchen_v1`), tìm kiếm qua `GET /v1/ingredients` |
 | Gợi ý và khám phá | Phân nhóm Nấu ngay / Cần kiểm tra / Cần bổ sung; tìm kiếm, lọc và phân trang | Kết nối `POST /v1/recommendations` và `GET /v1/recipes` (cursor pagination) |
 | Công thức và Sổ tay | Đổi khẩu phần theo backend, xem các bước và lưu món yêu thích | Kết nối `GET /v1/recipes/{id}`, danh sách lưu giữ trên thiết bị + cache ngoại tuyến |
@@ -38,18 +38,38 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, backend sẽ trả về thiếu 200 g thịt ba chỉ cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để gọi lại định lượng và dinh dưỡng mới từ backend.
 
-Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS, đồng thời giữ tủ lạnh, khẩu vị, sổ tay và cache đọc ngoại tuyến trên thiết bị. Xác thực tài khoản và đồng bộ đám mây theo user chưa triển khai ở backend.
+Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS. Đăng nhập Google và luồng email/password đã được triển khai trong mã nguồn. Server cần deploy backend mới và chạy migration 000004 để bật đăng ký/đăng nhập email. Tủ lạnh, khẩu vị, sổ tay và cache lưu riêng theo tài khoản/khách trên thiết bị, chưa đồng bộ đám mây.
 
-### Nền tảng xác thực email — mốc 1 và 2
+### Cấu hình đăng nhập Google
 
-Đã có `data/auth` (DTO, policy, AuthApi, AuthRepository/RemoteAuthRepository),
-`data/network` (Retrofit/OkHttp, Moshi, lỗi có cấu trúc) và `AuthUiState` cho luồng email.
-Validation đăng ký dùng mật khẩu 15–128 Unicode code point, thống nhất với Go.
-HTTP client không log credential, tự retry POST hoặc đi theo redirect.
+Google dùng Credential Manager lấy ID token gắn với nonce từ server; Go xác minh rồi cấp
+token ứng dụng. Email/password cũng nhận cùng loại session do backend cấp. Một SessionManager
+ở phạm vi process quản lý restore, refresh tuần tự và logout cho mọi Activity; SecureSessionStore
+dùng Android Keystore/AtomicFile trong noBackupFilesDir. Access TTL 15 phút, phiên tối đa
+30 ngày. `429` khi refresh giữ token chưa bị tiêu thụ và chờ `Retry-After`; response refresh
+bị mất hoặc process chết giữa rotation vẫn yêu cầu đăng nhập lại, không phát lại token cũ.
 
-Các lớp này được kiểm thử bằng MockWebServer; **chưa nối nút đăng ký/đăng nhập với server**.
-Giao diện vẫn ghi rõ bản xem trước. Màn xác minh email, ViewModel, TokenStore,
-SessionManager và điều hướng tài khoản thuộc các mốc sau.
+`GOOGLE_WEB_CLIENT_ID` trong `gradle.properties` là OAuth client loại **Web application**,
+được sinh thành `BuildConfig.GOOGLE_WEB_CLIENT_ID` cho cả debug và release. Khi tích hợp
+Credential Manager, giá trị này được truyền vào `serverClientId`. Backend kiểm tra
+audience (`aud`) bằng đúng Web Client ID đó. Client ID là thông tin công khai, không phải secret.
+
+CI sử dụng giá trị trong repo, không cần thêm GitHub Secret. Đổi project/môi trường bằng
+`-PGOOGLE_WEB_CLIENT_ID=<web-client-id>` khi build và cấu hình backend tương ứng.
+Android OAuth clients trên Google Cloud đăng ký package + SHA-1 debug/release;
+không dùng Android Client ID làm `serverClientId`. Không cần Client secret hoặc Firebase.
+
+### Đăng ký và đăng nhập email/password
+
+Màn hình auth có form đăng ký (họ tên, email, mật khẩu, nhập lại mật khẩu) và đăng nhập,
+cùng lựa chọn Google và `Khám phá trước`. Mật khẩu ở state trong bộ nhớ của form để người
+dùng thử lại sau lỗi; không được lưu vào Bundle. SessionManager lưu session do backend cấp
+bằng Keystore.
+Email/password không gửi thư xác nhận; màn hình không có luồng quên mật khẩu.
+
+Không tự chuyển dữ liệu khách vào tài khoản; đổi tài khoản xóa ViewModels và dùng
+preferences/cache riêng. Logout offline vẫn xóa phiên local và thông báo server
+chưa xác nhận thu hồi. Server cần migration 000004 và backend mới để các API email hoạt động.
 
 Debug và release cùng mặc định `https://api.hdatuan.dev/`. Đổi host bằng
 `-PAPI_BASE_URL=https://staging.example.com/`; debug local dùng

@@ -39,6 +39,12 @@ android {
             apiOrigin.rawUserInfo == null && apiOrigin.rawQuery == null && apiOrigin.rawFragment == null &&
             apiOrigin.rawPath == "/") { "API_BASE_URL must be an HTTP(S) origin without credentials, query or fragment" }
         buildConfigField("String", "API_BASE_URL", "\"$configuredBaseUrl\"")
+
+        val googleWebClientId = providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").get().trim()
+        require(Regex("[0-9]+-[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com").matches(googleWebClientId)) {
+            "GOOGLE_WEB_CLIENT_ID must be an OAuth Web client ID from Google Cloud"
+        }
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     signingConfigs {
@@ -74,6 +80,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.retrofit.moshi)
     implementation(libs.moshi.kotlin)

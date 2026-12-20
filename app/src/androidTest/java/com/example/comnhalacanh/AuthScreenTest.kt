@@ -1,95 +1,98 @@
 package com.example.comnhalacanh
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import com.example.comnhalacanh.ui.auth.AuthRoute
 import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 class AuthScreenTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun emailAndGoogleAuthKeepGuestModeAvailable() {
+        var google = 0; var guest = 0
+        compose.setContent { ComNhaLaCanhTheme { AuthRoute(onExplore = { guest++ }, onGoogleSignIn = { google++ }) } }
+        compose.onNodeWithTag("google_sign_in").performScrollTo().performClick()
+        compose.onNodeWithTag("guest_explore").performScrollTo().performClick()
+        compose.onNodeWithTag("password").assertExists()
+        compose.onNodeWithText("Quên mật khẩu?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, google); assertEquals(1, guest) }
+    }
 
-    private fun launch(fontScale: Float = 1f) {
+    @Test fun registerFormValidatesLocallyAndCallsEmailRegister() {
+        var submitted: List<String>? = null
         compose.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                ComNhaLaCanhTheme { AuthRoute() }
+            ComNhaLaCanhTheme {
+                AuthRoute(onRegister = { name, email, password -> submitted = listOf(name, email, password) })
             }
         }
+        compose.onNodeWithTag("open_register").performScrollTo().performClick()
+        compose.onNodeWithTag("name").performTextInput("Nguyễn An")
+        compose.onNodeWithTag("email").performTextInput("an@example.com")
+        compose.onNodeWithTag("password").performTextInput("a sufficiently long password")
+        compose.onNodeWithTag("confirmation").performTextInput("a sufficiently long password")
+        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("Nguyễn An", "an@example.com", "a sufficiently long password"), submitted) }
     }
 
-    @Test
-    fun emptyLoginShowsBothErrorsAndDoesNotPretendToAuthenticate() {
-        launch()
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
-        compose.onNodeWithText("Nhập địa chỉ email hợp lệ, ví dụ ban@example.com.").assertExists()
-        compose.onNodeWithText("Bạn chưa nhập mật khẩu.").assertExists()
-        compose.onNodeWithText("Bản xem trước giao diện").assertDoesNotExist()
-    }
-
-    @Test
-    fun registrationValidatesConfirmationThenShowsExplicitPreview() {
-        launch()
-        compose.onNodeWithText("Đăng ký", substring = false).performScrollTo().performClick()
-        compose.onNodeWithTag("name").performScrollTo().performTextInput("Ha Nguyen")
-        compose.onNodeWithTag("email").performScrollTo().performTextInput("ha@example.com")
-        compose.onNodeWithTag("password").performScrollTo().performTextInput("bep nha cua chung ta")
-        compose.onNodeWithTag("confirmation").performScrollTo().performTextInput("wrong")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
-        compose.onNodeWithText("Mật khẩu nhập lại chưa trùng khớp.").assertExists()
-        compose.onNodeWithTag("confirmation").performScrollTo().performTextReplacement("bep nha cua chung ta")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
-        val notice = compose.onNodeWithText("Thông tin đã đúng định dạng. Bản xem trước chưa đăng nhập hoặc tạo tài khoản thật.")
-        // Dialog visibility can lag Compose idleness while the Android IME window closes.
-        compose.waitUntil(timeoutMillis = 5_000) {
-            try { notice.assertIsDisplayed(); true } catch (_: AssertionError) { false }
+    @Test fun loginFormCallsEmailLogin() {
+        var submitted: List<String>? = null
+        compose.setContent {
+            ComNhaLaCanhTheme {
+                AuthRoute(onLogin = { email, password -> submitted = listOf(email, password) })
+            }
         }
-    }
-
-    @Test
-    fun passwordCanBeRevealedAndHidden() {
-        launch()
-        compose.onNodeWithContentDescription("Hiện mật khẩu").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Ẩn mật khẩu").assertExists().performClick()
-        compose.onNodeWithContentDescription("Hiện mật khẩu").assertExists()
-    }
-
-    @Test
-    fun resetOnlyNeedsEmailAndExplainsThatNoEmailWasSent() {
-        launch()
-        compose.onNodeWithText("Quên mật khẩu?").performScrollTo().performClick()
-        compose.onNodeWithTag("password").assertDoesNotExist()
-        compose.onNodeWithTag("email").performTextInput("ha@example.com")
+        compose.onNodeWithTag("email").performTextInput("an@example.com")
+        compose.onNodeWithTag("password").performTextInput("old-password")
         compose.onNodeWithTag("submit").performScrollTo().performClick()
-        compose.onNodeWithText("Email đã đúng định dạng. Bản xem trước chưa gửi email đặt lại mật khẩu.").assertIsDisplayed()
-        compose.onNodeWithText("Đã hiểu").performClick()
-        compose.onNodeWithText("Về đăng nhập").performScrollTo().performClick()
-        compose.onNodeWithTag("password").assertExists()
+        compose.runOnIdle { assertEquals(listOf("an@example.com", "old-password"), submitted) }
     }
 
-    @Test
-    fun largeTextCanStillReachPrimaryActionAndRegistration() {
-        launch(fontScale = 2f)
-        compose.onNodeWithTag("submit").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Đăng ký", substring = false).performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithTag("confirmation").performScrollTo().assertIsDisplayed()
-    }
+    @Test fun loginPasswordRemainsAvailableAfterRecoverableFailure() {
+        var busy by mutableStateOf(false)
+        var message by mutableStateOf<String?>(null)
+        val submitted = mutableListOf<String>()
+        compose.setContent {
+            ComNhaLaCanhTheme {
+                AuthRoute(busy = busy, message = message, onLogin = { _, password ->
+                    submitted += password
+                    busy = true
+                })
+            }
+        }
+        compose.onNodeWithTag("email").performTextInput("an@example.com")
+        compose.onNodeWithTag("password").performTextInput("old-password")
+        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("old-password"), submitted) }
 
-    @Test
-    fun googleButtonDoesNotCreateAFakeAuthenticatedSession() {
-        launch()
-        compose.onNodeWithText("Đăng nhập với Google").performScrollTo().performClick()
-        compose.onNodeWithText("Đăng nhập Google chưa khả dụng trong bản xem trước này. Chưa có tài khoản nào được kết nối.").assertIsDisplayed()
+        compose.runOnIdle {
+            busy = false
+            message = "Chưa kết nối được máy chủ. Vui lòng thử lại."
+        }
+        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("old-password", "old-password"), submitted) }
+    }
+    @Test fun busyStateDisablesDuplicateSignInAndGuestNavigation() {
+        compose.setContent { ComNhaLaCanhTheme { AuthRoute(onExplore = {}, busy = true) } }
+        compose.onNodeWithTag("google_sign_in").assertIsNotEnabled()
+        compose.onNodeWithTag("guest_explore").assertIsNotEnabled()
+    }
+    @Test fun largeTextCanReachGoogleButtonAndError() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                ComNhaLaCanhTheme { AuthRoute(onExplore = {}, message = "Vui lòng thử lại.") }
+            }
+        }
+        compose.onNodeWithTag("google_sign_in").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("auth_message").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("guest_explore").performScrollTo().assertIsDisplayed()
     }
 }
