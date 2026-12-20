@@ -254,6 +254,64 @@ class SessionManagerTest {
         assertEquals(0, repo.logoutCalls)
     }
 
+    @Test fun onlineLogoutWhenApiDisconnectedClearsLocalAndShowsUnconfirmedNotice() = runTest {
+        val server = MockWebServer()
+        server.start()
+        val baseUrl = server.url("/").toString()
+        val store = FakeTokenStore()
+        val api = com.example.comnhalacanh.data.network.ApiClient.auth(baseUrl = baseUrl, allowLocalHttp = true)
+        val repo = RemoteAuthRepository(api)
+        val sm = SessionManager(repo, store, scope = this)
+
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"user":{"id":"${userA.id}","displayName":"${userA.displayName}","email":"${userA.email}","emailVerified":true},"tokenType":"Bearer","accessToken":"$access1","expiresIn":900,"refreshToken":"$refresh1","refreshExpiresAt":"$futureExpiry"}""",
+                ),
+        )
+        assertTrue(sm.login(userA.email, "bep nha cua chung ta") is AuthResult.Success)
+        server.shutdown()
+
+        val result = sm.logout(isOnline = true)
+        assertFalse(result.serverConfirmed)
+        assertTrue(sm.unconfirmedLogoutNotice.value)
+        assertEquals(AuthSessionState.Guest, sm.sessionState.value)
+        assertNull(sm.currentAccessToken())
+        assertTrue(store.clearedCount > 0)
+    }
+
+    @Test fun onlineLogoutWith204ClearsLocalWithoutUnconfirmedNotice() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val baseUrl = server.url("/").toString()
+            val store = FakeTokenStore()
+            val api = com.example.comnhalacanh.data.network.ApiClient.auth(baseUrl = baseUrl, allowLocalHttp = true)
+            val repo = RemoteAuthRepository(api)
+            val sm = SessionManager(repo, store, scope = this)
+
+            server.enqueue(
+                MockResponse().setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """{"user":{"id":"${userA.id}","displayName":"${userA.displayName}","email":"${userA.email}","emailVerified":true},"tokenType":"Bearer","accessToken":"$access1","expiresIn":900,"refreshToken":"$refresh1","refreshExpiresAt":"$futureExpiry"}""",
+                    ),
+            )
+            assertTrue(sm.login(userA.email, "bep nha cua chung ta") is AuthResult.Success)
+
+            server.enqueue(MockResponse().setResponseCode(204))
+            val result = sm.logout(isOnline = true)
+            assertTrue(result.serverConfirmed)
+            assertFalse(sm.unconfirmedLogoutNotice.value)
+            assertEquals(AuthSessionState.Guest, sm.sessionState.value)
+            assertNull(sm.currentAccessToken())
+            assertTrue(store.clearedCount > 0)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun bearerOriginInterceptorOnlyAttachesTokenToMatchingOriginAndAuthEndpoints() {
         val server = MockWebServer()
         server.start()

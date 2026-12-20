@@ -257,6 +257,7 @@ class SessionManager(
             clearRamLocked()
             tokenStore.clear()
             uncertainRefresh = false
+            _logoutNotice.value = false
             _sessionState.value = AuthSessionState.Guest
         }
 

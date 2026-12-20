@@ -82,6 +82,8 @@ private enum class AuthNotice { GoogleUnavailable, ResetUnavailable }
 fun AuthRoute(
     viewModel: AuthViewModel? = null,
     onExplore: (() -> Unit)? = null,
+    logoutUnconfirmedNotice: Boolean = false,
+    onDismissLogoutNotice: (() -> Unit)? = null,
     clockEpochMillis: () -> Long = { System.currentTimeMillis() },
 ) {
     if (viewModel == null) {
@@ -93,6 +95,8 @@ fun AuthRoute(
                 mode = mode,
                 onNavigate = { mode = it },
                 onExplore = onExplore,
+                logoutUnconfirmedNotice = logoutUnconfirmedNotice,
+                onDismissLogoutNotice = onDismissLogoutNotice,
             )
         }
         return
@@ -169,6 +173,8 @@ fun AuthRoute(
                     serverFieldErrors = uiState.serverFieldErrors,
                     failure = uiState.failure,
                     emailVerifiedNotice = uiState.emailVerifiedNotice,
+                    logoutUnconfirmedNotice = logoutUnconfirmedNotice,
+                    onDismissLogoutNotice = onDismissLogoutNotice,
                     onNameChanged = viewModel::onDisplayNameChanged,
                     onEmailChanged = viewModel::onEmailChanged,
                     onPasswordChanged = viewModel::clearPasswordError,
@@ -201,6 +207,8 @@ fun AuthScreen(
     serverFieldErrors: Map<String, String> = emptyMap(),
     failure: AuthFailure? = null,
     emailVerifiedNotice: Boolean = false,
+    logoutUnconfirmedNotice: Boolean = false,
+    onDismissLogoutNotice: (() -> Unit)? = null,
     onNameChanged: ((String) -> Unit)? = null,
     onEmailChanged: ((String) -> Unit)? = null,
     onPasswordChanged: (() -> Unit)? = null,
@@ -332,6 +340,33 @@ fun AuthScreen(
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(BrandSpacing.lg))
+
+                        if (mode == AuthMode.Login && logoutUnconfirmedNotice) {
+                            Surface(
+                                color = OrganicOlive,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().testTag("auth_logout_notice"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(BrandSpacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(BrandSpacing.xs),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.profile_logout_unconfirmed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    if (onDismissLogoutNotice != null) {
+                                        TextButton(
+                                            onClick = onDismissLogoutNotice,
+                                            modifier = Modifier.align(Alignment.End).testTag("auth_logout_notice_dismiss"),
+                                        ) {
+                                            Text(stringResource(R.string.understood))
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(BrandSpacing.md))
+                        }
 
                         if (mode == AuthMode.Login && emailVerifiedNotice && failure == null) {
                             Surface(

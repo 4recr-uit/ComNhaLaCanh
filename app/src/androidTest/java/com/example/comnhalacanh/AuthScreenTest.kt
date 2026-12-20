@@ -128,4 +128,20 @@ class AuthScreenTest {
         compose.onNodeWithText("Đăng nhập với Google").performScrollTo().performClick()
         compose.onNodeWithText("Đăng nhập Google chưa khả dụng trong phiên bản này.").assertIsDisplayed()
     }
+
+    @Test
+    fun unconfirmedLogoutNoticeStaysVisibleUntilDismissed() {
+        var dismissed = false
+        compose.setContent {
+            ComNhaLaCanhTheme {
+                AuthRoute(
+                    logoutUnconfirmedNotice = true,
+                    onDismissLogoutNotice = { dismissed = true },
+                )
+            }
+        }
+        compose.onNodeWithTag("auth_logout_notice").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("auth_logout_notice_dismiss").performScrollTo().performClick()
+        assert(dismissed)
+    }
 }

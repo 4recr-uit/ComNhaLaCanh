@@ -222,8 +222,9 @@ fun AppRoot(
                 } else null
                 AuthRoute(
                     viewModel = authViewModel,
+                    logoutUnconfirmedNotice = logoutUnconfirmed,
+                    onDismissLogoutNotice = { sessionManager?.dismissLogoutNotice() },
                     onExplore = {
-                        sessionManager?.dismissLogoutNotice()
                         explored = true
                         showAuth = false
                     },
