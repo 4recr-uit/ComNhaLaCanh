@@ -12,7 +12,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
+import com.example.comnhalacanh.data.auth.*
+import com.example.comnhalacanh.data.network.AuthFailure
+import com.example.comnhalacanh.data.network.AuthFailureKind
+import com.example.comnhalacanh.data.network.AuthResult
 import com.example.comnhalacanh.ui.auth.AuthRoute
+import com.example.comnhalacanh.ui.auth.AuthViewModel
 import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
 import org.junit.Rule
 import org.junit.Test
@@ -20,11 +25,37 @@ import org.junit.Test
 class AuthScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun launch(fontScale: Float = 1f) {
+    private class TestTokenStore : TokenStore {
+        var stored: StoredSession? = null
+        override fun load(): TokenStoreRead = stored?.let { TokenStoreRead.Found(it) } ?: TokenStoreRead.Empty
+        override fun save(session: StoredSession): Boolean { stored = session; return true }
+        override fun clear(): Boolean { stored = null; return true }
+    }
+
+    private class TestAuthRepo : AuthRepository {
+        var lastOtp: String? = null
+        override suspend fun register(displayName: String, email: String, password: String): AuthResult<PendingRegistration> =
+            AuthResult.Success(PendingRegistration("11111111-1111-4111-8111-111111111111", 600, 60))
+        override suspend fun verifyEmail(registrationId: String, code: String): AuthResult<Unit> {
+            lastOtp = code
+            return AuthResult.Success(Unit)
+        }
+        override suspend fun resendVerification(registrationId: String): AuthResult<VerificationWindow> =
+            AuthResult.Success(VerificationWindow(600, 60))
+        override suspend fun login(email: String, password: String): AuthResult<LoginSession> =
+            AuthResult.Failure(AuthFailure(AuthFailureKind.Unauthenticated, httpStatus = 401))
+        override suspend fun refresh(refreshToken: String): AuthResult<SessionTokens> =
+            AuthResult.Failure(AuthFailure(AuthFailureKind.Unauthenticated, httpStatus = 401))
+        override suspend fun logout(refreshToken: String): AuthResult<Unit> = AuthResult.Success(Unit)
+        override suspend fun me(accessToken: String): AuthResult<AuthUser> =
+            AuthResult.Failure(AuthFailure(AuthFailureKind.Unauthenticated, httpStatus = 401))
+    }
+
+    private fun launch(fontScale: Float = 1f, viewModel: AuthViewModel? = null) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                ComNhaLaCanhTheme { AuthRoute() }
+                ComNhaLaCanhTheme { AuthRoute(viewModel = viewModel) }
             }
         }
     }
@@ -39,8 +70,12 @@ class AuthScreenTest {
     }
 
     @Test
-    fun registrationValidatesConfirmationThenShowsExplicitPreview() {
-        launch()
+    fun registrationNavigatesToVerifyEmailThenReturnsToLoginWithEmail() {
+        val repo = TestAuthRepo()
+        val sm = SessionManager(repo, TestTokenStore())
+        val vm = AuthViewModel(repo, sm)
+        launch(viewModel = vm)
+
         compose.onNodeWithText("Đăng ký", substring = false).performScrollTo().performClick()
         compose.onNodeWithTag("name").performScrollTo().performTextInput("Ha Nguyen")
         compose.onNodeWithTag("email").performScrollTo().performTextInput("ha@example.com")
@@ -48,12 +83,18 @@ class AuthScreenTest {
         compose.onNodeWithTag("confirmation").performScrollTo().performTextInput("wrong")
         compose.onNodeWithTag("submit").performScrollTo().performClick()
         compose.onNodeWithText("Mật khẩu nhập lại chưa trùng khớp.").assertExists()
+
         compose.onNodeWithTag("confirmation").performScrollTo().performTextReplacement("bep nha cua chung ta")
         compose.onNodeWithTag("submit").performScrollTo().performClick()
-        val notice = compose.onNodeWithText("Thông tin đã đúng định dạng. Bản xem trước chưa đăng nhập hoặc tạo tài khoản thật.")
-        // Dialog visibility can lag Compose idleness while the Android IME window closes.
+
         compose.waitUntil(timeoutMillis = 5_000) {
-            try { notice.assertIsDisplayed(); true } catch (_: AssertionError) { false }
+            try { compose.onNodeWithTag("verify_code_input").assertExists(); true } catch (_: AssertionError) { false }
+        }
+        compose.onNodeWithTag("verify_code_input").performScrollTo().performTextInput("001234")
+        compose.onNodeWithTag("verify_confirm").performScrollTo().performClick()
+
+        compose.waitUntil(timeoutMillis = 5_000) {
+            try { compose.onNodeWithTag("email_verified_notice").assertIsDisplayed(); true } catch (_: AssertionError) { false }
         }
     }
 
@@ -66,16 +107,11 @@ class AuthScreenTest {
     }
 
     @Test
-    fun resetOnlyNeedsEmailAndExplainsThatNoEmailWasSent() {
+    fun forgotPasswordShowsUnavailableNotice() {
         launch()
         compose.onNodeWithText("Quên mật khẩu?").performScrollTo().performClick()
-        compose.onNodeWithTag("password").assertDoesNotExist()
-        compose.onNodeWithTag("email").performTextInput("ha@example.com")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
-        compose.onNodeWithText("Email đã đúng định dạng. Bản xem trước chưa gửi email đặt lại mật khẩu.").assertIsDisplayed()
+        compose.onNodeWithText("Quên mật khẩu chưa khả dụng trong phiên bản này.").assertIsDisplayed()
         compose.onNodeWithText("Đã hiểu").performClick()
-        compose.onNodeWithText("Về đăng nhập").performScrollTo().performClick()
-        compose.onNodeWithTag("password").assertExists()
     }
 
     @Test
@@ -87,9 +123,9 @@ class AuthScreenTest {
     }
 
     @Test
-    fun googleButtonDoesNotCreateAFakeAuthenticatedSession() {
+    fun googleButtonExplainsFeatureIsUnavailable() {
         launch()
         compose.onNodeWithText("Đăng nhập với Google").performScrollTo().performClick()
-        compose.onNodeWithText("Đăng nhập Google chưa khả dụng trong bản xem trước này. Chưa có tài khoản nào được kết nối.").assertIsDisplayed()
+        compose.onNodeWithText("Đăng nhập Google chưa khả dụng trong phiên bản này.").assertIsDisplayed()
     }
 }

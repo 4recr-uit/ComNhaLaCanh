@@ -1,8 +1,8 @@
 package com.example.comnhalacanh.ui.auth
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -34,8 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,7 +61,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.data.network.AuthFailure
 import com.example.comnhalacanh.ui.components.BrandDivider
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.BrandSecondaryButton
@@ -68,69 +72,221 @@ import com.example.comnhalacanh.ui.theme.BrandOlive
 import com.example.comnhalacanh.ui.theme.BrandSpacing
 import com.example.comnhalacanh.ui.theme.ComNhaLaCanhTheme
 import com.example.comnhalacanh.ui.theme.DecorativeOutline
+import com.example.comnhalacanh.ui.theme.OrganicOlive
 import com.example.comnhalacanh.ui.theme.OrganicPeach
 import com.example.comnhalacanh.ui.theme.TextSecondary
 
-private enum class AuthNotice { FormPreview, GooglePreview, ResetPreview }
+private enum class AuthNotice { GoogleUnavailable, ResetUnavailable }
 
 @Composable
-fun AuthRoute(onExplore: (() -> Unit)? = null) {
-    var mode by rememberSaveable { mutableStateOf(AuthMode.Login) }
-    BackHandler(enabled = mode != AuthMode.Login) { mode = AuthMode.Login }
-    // Changing mode resets the form, including all password and validation state.
-    key(mode) {
-        AuthScreen(mode = mode, onNavigate = { mode = it }, onExplore = onExplore)
+fun AuthRoute(
+    viewModel: AuthViewModel? = null,
+    onExplore: (() -> Unit)? = null,
+    clockEpochMillis: () -> Long = { System.currentTimeMillis() },
+) {
+    if (viewModel == null) {
+        // Standalone preview / test fallback without a ViewModel.
+        var mode by rememberSaveable { mutableStateOf(AuthMode.Login) }
+        BackHandler(enabled = mode != AuthMode.Login) { mode = AuthMode.Login }
+        key(mode) {
+            AuthScreen(
+                mode = mode,
+                onNavigate = { mode = it },
+                onExplore = onExplore,
+            )
+        }
+        return
+    }
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Persist only non-secret verification metadata across recreation (no password, no OTP).
+    var savedRegId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedRegEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedExpiresAt by rememberSaveable { mutableLongStateOf(0L) }
+    var savedResendAt by rememberSaveable { mutableLongStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        val id = savedRegId
+        val email = savedRegEmail
+        if (uiState.verification == null && !id.isNullOrBlank() && !email.isNullOrBlank() && savedExpiresAt > 0L) {
+            viewModel.restoreVerificationState(id, email, savedExpiresAt, savedResendAt)
+        }
+    }
+
+    LaunchedEffect(uiState.verification) {
+        val v = uiState.verification
+        if (v != null) {
+            savedRegId = v.registrationId
+            savedRegEmail = v.email
+            savedExpiresAt = v.expiresAtEpochMillis
+            savedResendAt = v.resendAtEpochMillis
+        } else if (uiState.destination != AuthDestination.VerifyEmail) {
+            savedRegId = null
+            savedRegEmail = null
+            savedExpiresAt = 0L
+            savedResendAt = 0L
+        }
+    }
+
+    BackHandler(enabled = uiState.destination != AuthDestination.Login) {
+        if (uiState.destination == AuthDestination.VerifyEmail) {
+            viewModel.changeEmailFromVerification()
+        } else {
+            viewModel.switchDestination(AuthDestination.Login)
+        }
+    }
+
+    when (uiState.destination) {
+        AuthDestination.VerifyEmail -> {
+            val verification = uiState.verification
+            if (verification != null) {
+                VerifyEmailScreen(
+                    verification = verification,
+                    isSubmitting = uiState.isSubmitting,
+                    pendingOperation = uiState.pendingOperation,
+                    failure = uiState.failure,
+                    serverFieldErrors = uiState.serverFieldErrors,
+                    otpClearCount = uiState.otpClearCount,
+                    onConfirm = viewModel::submitVerifyEmail,
+                    onResend = viewModel::resendVerification,
+                    onChangeEmail = viewModel::changeEmailFromVerification,
+                    clockEpochMillis = clockEpochMillis,
+                )
+            } else {
+                viewModel.switchDestination(AuthDestination.Register)
+            }
+        }
+        AuthDestination.Login, AuthDestination.Register -> {
+            val mode = if (uiState.destination == AuthDestination.Register) AuthMode.Register else AuthMode.Login
+            key(mode) {
+                AuthScreen(
+                    mode = mode,
+                    initialName = uiState.displayName,
+                    initialEmail = uiState.email,
+                    isSubmitting = uiState.isSubmitting,
+                    externalFieldErrors = uiState.fieldErrors,
+                    serverFieldErrors = uiState.serverFieldErrors,
+                    failure = uiState.failure,
+                    emailVerifiedNotice = uiState.emailVerifiedNotice,
+                    onNameChanged = viewModel::onDisplayNameChanged,
+                    onEmailChanged = viewModel::onEmailChanged,
+                    onPasswordChanged = viewModel::clearPasswordError,
+                    onConfirmationChanged = viewModel::clearConfirmationError,
+                    onSubmitRegister = viewModel::submitRegister,
+                    onSubmitLogin = viewModel::submitLogin,
+                    onNavigate = { next ->
+                        when (next) {
+                            AuthMode.Login -> viewModel.switchDestination(AuthDestination.Login)
+                            AuthMode.Register -> viewModel.switchDestination(AuthDestination.Register)
+                            AuthMode.ResetPassword -> Unit
+                        }
+                    },
+                    onExplore = onExplore,
+                )
+            }
+        }
     }
 }
 
 @Composable
-fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() -> Unit)? = null) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
+fun AuthScreen(
+    mode: AuthMode,
+    onNavigate: (AuthMode) -> Unit,
+    onExplore: (() -> Unit)? = null,
+    initialName: String = "",
+    initialEmail: String = "",
+    isSubmitting: Boolean = false,
+    externalFieldErrors: Map<AuthField, AuthError> = emptyMap(),
+    serverFieldErrors: Map<String, String> = emptyMap(),
+    failure: AuthFailure? = null,
+    emailVerifiedNotice: Boolean = false,
+    onNameChanged: ((String) -> Unit)? = null,
+    onEmailChanged: ((String) -> Unit)? = null,
+    onPasswordChanged: (() -> Unit)? = null,
+    onConfirmationChanged: (() -> Unit)? = null,
+    onSubmitRegister: ((name: String, email: String, password: String, confirmation: String) -> Unit)? = null,
+    onSubmitLogin: ((email: String, password: String) -> Unit)? = null,
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
     // Passwords deliberately stay in memory: never saved in an Activity Bundle.
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
-    var errors by remember { mutableStateOf(emptyMap<AuthField, AuthError>()) }
+    var localErrors by remember { mutableStateOf(emptyMap<AuthField, AuthError>()) }
     var notice by remember { mutableStateOf<AuthNotice?>(null) }
     val focusManager = LocalFocusManager.current
 
+    // Sync email when returning from VerifyEmail with verified address populated.
+    LaunchedEffect(initialEmail) {
+        if (initialEmail.isNotEmpty() && email.isEmpty()) {
+            email = initialEmail
+        }
+    }
+
+    val errors = if (localErrors.isNotEmpty()) localErrors else externalFieldErrors
+
     fun navigate(destination: AuthMode) {
+        if (isSubmitting) return
         focusManager.clearFocus()
+        if (destination == AuthMode.ResetPassword) {
+            notice = AuthNotice.ResetUnavailable
+            return
+        }
         onNavigate(destination)
     }
 
     fun submit() {
+        if (isSubmitting) return
         focusManager.clearFocus()
-        errors = validateAuthForm(mode, name, email, password, confirmation)
-        if (errors.isEmpty()) {
-            notice = if (mode == AuthMode.ResetPassword) AuthNotice.ResetPreview else AuthNotice.FormPreview
-            password = ""
-            confirmation = ""
+        val validationErrors = validateAuthForm(mode, name, email, password, confirmation)
+        localErrors = validationErrors
+        if (validationErrors.isNotEmpty()) return
+
+        when (mode) {
+            AuthMode.Register -> {
+                if (onSubmitRegister != null) {
+                    onSubmitRegister(name, email, password, confirmation)
+                }
+            }
+            AuthMode.Login -> {
+                if (onSubmitLogin != null) {
+                    onSubmitLogin(email, password)
+                }
+            }
+            AuthMode.ResetPassword -> {
+                notice = AuthNotice.ResetUnavailable
+            }
         }
     }
 
     fun clearError(field: AuthField) {
-        errors = errors - field
-        if (field == AuthField.Password) errors = errors - AuthField.Confirmation
+        localErrors = localErrors - field
+        if (field == AuthField.Password) localErrors = localErrors - AuthField.Confirmation
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
             AuthDecorations()
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
                     .imePadding(),
             ) {
                 val contentHeight = maxHeight
                 val pagePadding = if (maxWidth < 360.dp) BrandSpacing.lg else BrandSpacing.xl
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = pagePadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
-                        modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
+                        modifier = Modifier
+                            .widthIn(max = 440.dp)
+                            .fillMaxWidth()
                             .heightIn(min = contentHeight)
                             .padding(top = BrandSpacing.lg, bottom = BrandSpacing.xl),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -138,6 +294,7 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                         if (mode != AuthMode.Login) {
                             TextButton(
                                 onClick = { navigate(AuthMode.Login) },
+                                enabled = !isSubmitting,
                                 modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp),
                             ) {
                                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = null)
@@ -148,7 +305,11 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                             if (onExplore != null) {
                                 TextButton(onClick = onExplore, modifier = Modifier.align(Alignment.End)) {
                                     Text(stringResource(R.string.guest_explore))
-                                    Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+                                    Icon(
+                                        painterResource(R.drawable.ic_arrow_right),
+                                        null,
+                                        modifier = Modifier.padding(start = 8.dp).size(18.dp),
+                                    )
                                 }
                             } else {
                                 Spacer(Modifier.height(BrandSpacing.lg))
@@ -170,18 +331,55 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                             color = TextSecondary,
                             textAlign = TextAlign.Center,
                         )
-                        Spacer(Modifier.height(BrandSpacing.xl))
+                        Spacer(Modifier.height(BrandSpacing.lg))
+
+                        if (mode == AuthMode.Login && emailVerifiedNotice && failure == null) {
+                            Surface(
+                                color = OrganicOlive,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().testTag("email_verified_notice"),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.verify_success_login),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(BrandSpacing.md),
+                                )
+                            }
+                            Spacer(Modifier.height(BrandSpacing.md))
+                        }
+
+                        if (failure != null) {
+                            Surface(
+                                color = OrganicPeach,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().testTag("auth_error_banner"),
+                            ) {
+                                Text(
+                                    text = authFailureMessage(failure, isVerification = false),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(BrandSpacing.md),
+                                )
+                            }
+                            Spacer(Modifier.height(BrandSpacing.md))
+                        }
 
                         Column(verticalArrangement = Arrangement.spacedBy(BrandSpacing.md)) {
                             if (mode == AuthMode.Register) {
                                 BrandTextField(
                                     value = name,
-                                    onValueChange = { name = it; clearError(AuthField.Name) },
+                                    onValueChange = {
+                                        name = it
+                                        clearError(AuthField.Name)
+                                        onNameChanged?.invoke(it)
+                                    },
                                     label = stringResource(R.string.full_name),
                                     leadingIcon = R.drawable.ic_person,
-                                    errorText = errors[AuthField.Name]?.message(),
+                                    errorText = serverFieldErrors["displayName"] ?: errors[AuthField.Name]?.message(),
+                                    enabled = !isSubmitting,
                                     keyboardOptions = KeyboardOptions(
-                                        capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next,
+                                        capitalization = KeyboardCapitalization.Words,
+                                        imeAction = ImeAction.Next,
                                     ),
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                                     modifier = Modifier.testTag("name"),
@@ -189,10 +387,15 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                             }
                             BrandTextField(
                                 value = email,
-                                onValueChange = { email = it; clearError(AuthField.Email) },
+                                onValueChange = {
+                                    email = it
+                                    clearError(AuthField.Email)
+                                    onEmailChanged?.invoke(it)
+                                },
                                 label = stringResource(R.string.email),
                                 leadingIcon = R.drawable.ic_mail,
-                                errorText = errors[AuthField.Email]?.message(),
+                                errorText = serverFieldErrors["email"] ?: errors[AuthField.Email]?.message(),
+                                enabled = !isSubmitting,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Email,
                                     imeAction = if (mode == AuthMode.ResetPassword) ImeAction.Done else ImeAction.Next,
@@ -206,10 +409,15 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                             if (mode != AuthMode.ResetPassword) {
                                 BrandTextField(
                                     value = password,
-                                    onValueChange = { password = it; clearError(AuthField.Password) },
+                                    onValueChange = {
+                                        password = it
+                                        clearError(AuthField.Password)
+                                        onPasswordChanged?.invoke()
+                                    },
                                     label = stringResource(R.string.password),
                                     leadingIcon = R.drawable.ic_lock,
-                                    errorText = errors[AuthField.Password]?.message(),
+                                    errorText = serverFieldErrors["password"] ?: errors[AuthField.Password]?.message(),
+                                    enabled = !isSubmitting,
                                     password = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Password,
@@ -225,12 +433,20 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                             if (mode == AuthMode.Register) {
                                 BrandTextField(
                                     value = confirmation,
-                                    onValueChange = { confirmation = it; clearError(AuthField.Confirmation) },
+                                    onValueChange = {
+                                        confirmation = it
+                                        clearError(AuthField.Confirmation)
+                                        onConfirmationChanged?.invoke()
+                                    },
                                     label = stringResource(R.string.confirm_password),
                                     leadingIcon = R.drawable.ic_lock,
                                     errorText = errors[AuthField.Confirmation]?.message(),
+                                    enabled = !isSubmitting,
                                     password = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Done,
+                                    ),
                                     keyboardActions = KeyboardActions(onDone = { submit() }),
                                     modifier = Modifier.testTag("confirmation"),
                                 )
@@ -245,7 +461,11 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
 
                         if (mode == AuthMode.Login) {
                             TextButton(
-                                onClick = { navigate(AuthMode.ResetPassword) },
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    notice = AuthNotice.ResetUnavailable
+                                },
+                                enabled = !isSubmitting,
                                 modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
                             ) {
                                 Text(stringResource(R.string.forgot_password), style = MaterialTheme.typography.labelMedium)
@@ -256,7 +476,12 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                         }
 
                         BrandPrimaryButton(
-                            text = stringResource(mode.actionResource()),
+                            text = if (isSubmitting) {
+                                stringResource(R.string.auth_submitting)
+                            } else {
+                                stringResource(mode.actionResource())
+                            },
+                            enabled = !isSubmitting,
                             onClick = { submit() },
                             modifier = Modifier.testTag("submit"),
                         )
@@ -270,9 +495,10 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                                     if (mode == AuthMode.Login) R.string.google_login else R.string.google_register,
                                 ),
                                 leadingIcon = R.drawable.ic_google,
+                                enabled = !isSubmitting,
                                 onClick = {
                                     focusManager.clearFocus()
-                                    notice = AuthNotice.GooglePreview
+                                    notice = AuthNotice.GoogleUnavailable
                                 },
                             )
                             Spacer(Modifier.height(BrandSpacing.lg))
@@ -283,9 +509,12 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center,
                             )
-                            TextButton(onClick = {
-                                navigate(if (mode == AuthMode.Login) AuthMode.Register else AuthMode.Login)
-                            }) {
+                            TextButton(
+                                enabled = !isSubmitting,
+                                onClick = {
+                                    navigate(if (mode == AuthMode.Login) AuthMode.Register else AuthMode.Login)
+                                },
+                            ) {
                                 Text(
                                     stringResource(if (mode == AuthMode.Login) R.string.register else R.string.login),
                                     style = MaterialTheme.typography.labelMedium,
@@ -305,13 +534,16 @@ fun AuthScreen(mode: AuthMode, onNavigate: (AuthMode) -> Unit, onExplore: (() ->
     notice?.let { current ->
         AlertDialog(
             onDismissRequest = { notice = null },
-            title = { Text(stringResource(R.string.preview_title)) },
+            title = { Text(stringResource(R.string.auth_feature_unavailable_title)) },
             text = {
-                Text(stringResource(when (current) {
-                    AuthNotice.FormPreview -> R.string.form_preview_message
-                    AuthNotice.GooglePreview -> R.string.google_preview_message
-                    AuthNotice.ResetPreview -> R.string.reset_preview_message
-                }))
+                Text(
+                    stringResource(
+                        when (current) {
+                            AuthNotice.GoogleUnavailable -> R.string.auth_google_unavailable
+                            AuthNotice.ResetUnavailable -> R.string.auth_reset_unavailable
+                        },
+                    ),
+                )
             },
             confirmButton = {
                 TextButton(onClick = { notice = null }) { Text(stringResource(R.string.understood)) }

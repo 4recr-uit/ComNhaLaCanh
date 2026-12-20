@@ -112,7 +112,8 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
             fieldErrors = dto?.fieldErrors.orEmpty().filterKeys { it in setOf("displayName", "email", "password", "registrationId", "code") },
             requestId = dto?.requestId ?: response.headers()["X-Request-Id"],
             retryAfterSeconds = response.headers()["Retry-After"]?.toLongOrNull()?.takeIf { it >= 0 },
-            httpStatus = response.code())
+            httpStatus = response.code(),
+            code = dto?.code)
     }
     private fun invalidInput() = AuthResult.Failure(AuthFailure(AuthFailureKind.InvalidInput))
     private fun invalidResponse() = AuthResult.Failure(AuthFailure(AuthFailureKind.InvalidResponse))

@@ -1,0 +1,48 @@
+<resources>
+    <string name="verify_title">Xác minh email</string>
+    <string name="verify_subtitle">Nhập mã 6 chữ số đã gửi tới %1$s.</string>
+    <string name="verify_code_label">Mã xác minh 6 chữ số</string>
+    <string name="verify_code_hint">Mã có thể bắt đầu bằng số 0.</string>
+    <string name="verify_code_invalid">Vui lòng nhập đủ 6 chữ số.</string>
+    <string name="verify_confirm">Xác nhận</string>
+    <string name="verify_resend">Gửi lại mã</string>
+    <string name="verify_resend_countdown">Gửi lại sau %1$d giây</string>
+    <string name="verify_expires_countdown">Mã còn hiệu lực %1$d:%2$02d</string>
+    <string name="verify_expired">Mã đã hết hạn. Vui lòng gửi lại mã mới.</string>
+    <string name="verify_change_email">Đổi email</string>
+    <string name="verify_success_login">Email đã được xác minh. Vui lòng đăng nhập để tiếp tục.</string>
+    <string name="verify_resend_success">Đã gửi mã xác minh mới. Vui lòng kiểm tra hộp thư.</string>
+    <string name="verify_neutral_notice">Nếu email hợp lệ, mã xác minh đã được gửi tới hộp thư của bạn.</string>
+
+    <string name="auth_submitting">Đang xử lý…</string>
+    <string name="auth_error_invalid_input">Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.</string>
+    <string name="auth_error_invalid_credentials">Email hoặc mật khẩu chưa đúng.</string>
+    <string name="auth_error_account_disabled">Tài khoản đang bị tạm khóa hoặc vô hiệu hóa.</string>
+    <string name="auth_error_forbidden">Không thể thực hiện yêu cầu với tài khoản này.</string>
+    <string name="auth_error_rate_limited">Bạn thao tác quá nhanh. Vui lòng thử lại sau %1$d giây.</string>
+    <string name="auth_error_rate_limited_generic">Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.</string>
+    <string name="auth_error_backend_not_ready">Máy chủ chưa hỗ trợ chức năng tài khoản. Vui lòng thử lại sau.</string>
+    <string name="auth_error_unavailable">Máy chủ hoặc dịch vụ gửi email đang tạm gián đoạn. Vui lòng thử lại.</string>
+    <string name="auth_error_timeout">Yêu cầu mất quá nhiều thời gian. Vui lòng kiểm tra mạng và thử lại.</string>
+    <string name="auth_error_network">Không có kết nối mạng. Vui lòng kiểm tra và thử lại.</string>
+    <string name="auth_error_invalid_response">Phản hồi từ máy chủ chưa hợp lệ. Vui lòng thử lại.</string>
+    <string name="auth_error_code_invalid">Mã xác minh chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra lại.</string>
+    <string name="auth_error_code_attempts">Bạn đã nhập sai quá số lần cho phép. Vui lòng đăng ký lại.</string>
+    <string name="auth_error_unknown">Không thể hoàn tất yêu cầu. Vui lòng thử lại.</string>
+
+    <string name="auth_google_unavailable">Đăng nhập Google chưa khả dụng trong phiên bản này.</string>
+    <string name="auth_reset_unavailable">Quên mật khẩu chưa khả dụng trong phiên bản này.</string>
+    <string name="auth_feature_unavailable_title">Tính năng chưa khả dụng</string>
+
+    <string name="session_restoring">Đang khôi phục phiên đăng nhập…</string>
+    <string name="session_unavailable_title">Chưa thể xác nhận phiên đăng nhập</string>
+    <string name="session_unavailable_body">Dữ liệu trên máy vẫn được giữ an toàn. Bạn có thể thử lại khi có mạng hoặc đăng nhập lại.</string>
+    <string name="session_unavailable_uncertain">Phản hồi gia hạn phiên bị gián đoạn. Vui lòng đăng nhập lại để đảm bảo an toàn.</string>
+    <string name="session_retry">Thử lại</string>
+    <string name="session_relogin">Đăng nhập lại</string>
+
+    <string name="profile_verified_badge">Email đã xác minh</string>
+    <string name="profile_sign_out">Đăng xuất</string>
+    <string name="profile_signing_out">Đang đăng xuất…</string>
+    <string name="profile_logout_unconfirmed">Đã xóa phiên trên thiết bị. Chưa xác nhận thu hồi phiên trên máy chủ do mất kết nối.</string>
+</resources>

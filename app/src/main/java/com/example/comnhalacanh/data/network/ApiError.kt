@@ -15,6 +15,7 @@ data class AuthFailure(
     val requestId: String? = null,
     val retryAfterSeconds: Long? = null,
     val httpStatus: Int? = null,
+    val code: String? = null,
 )
 
 sealed interface AuthResult<out T> {

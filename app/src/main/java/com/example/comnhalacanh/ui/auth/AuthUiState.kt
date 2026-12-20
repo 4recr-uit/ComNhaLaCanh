@@ -15,6 +15,9 @@ data class VerificationUiState(
 ) {
     fun resendSecondsRemaining(nowEpochMillis: Long): Long =
         ((resendAtEpochMillis - nowEpochMillis).coerceAtLeast(0) + 999) / 1000
+
+    fun expiresSecondsRemaining(nowEpochMillis: Long): Long =
+        ((expiresAtEpochMillis - nowEpochMillis).coerceAtLeast(0) + 999) / 1000
 }
 
 data class AuthUiState(
@@ -23,8 +26,11 @@ data class AuthUiState(
     val email: String = "",
     val pendingOperation: AuthOperation? = null,
     val fieldErrors: Map<AuthField, AuthError> = emptyMap(),
+    val serverFieldErrors: Map<String, String> = emptyMap(),
     val failure: AuthFailure? = null,
     val verification: VerificationUiState? = null,
+    val otpClearCount: Int = 0,
+    val emailVerifiedNotice: Boolean = false,
 ) {
     val isSubmitting: Boolean get() = pendingOperation != null
 }
