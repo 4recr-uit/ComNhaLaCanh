@@ -81,9 +81,12 @@ fun BrandSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes leadingIcon: Int? = null,
+    enabled: Boolean = true,
+    loading: Boolean = false,
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled && !loading,
         shape = MaterialTheme.shapes.extraLarge,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
@@ -92,7 +95,10 @@ fun BrandSecondaryButton(
         ),
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
-        if (leadingIcon != null) {
+        if (loading) {
+            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(BrandSpacing.md))
+        } else if (leadingIcon != null) {
             Icon(
                 painterResource(leadingIcon), contentDescription = null,
                 tint = Color.Unspecified, modifier = Modifier.size(22.dp),
@@ -112,6 +118,7 @@ fun BrandTextField(
     modifier: Modifier = Modifier,
     errorText: String? = null,
     password: Boolean = false,
+    enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
@@ -119,6 +126,7 @@ fun BrandTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        enabled = enabled,
         label = { Text(label) },
         textStyle = MaterialTheme.typography.bodyLarge,
         leadingIcon = { Icon(painterResource(leadingIcon), contentDescription = null) },

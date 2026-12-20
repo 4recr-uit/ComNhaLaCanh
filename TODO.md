@@ -1,24 +1,24 @@
 # TODO Android · Tài khoản và đồng bộ dữ liệu
 
-**Mục tiêu đầu tiên** là để người dùng tạo được tài khoản thật, khôi phục phiên sau khi mở lại ứng dụng và đăng xuất mà vẫn giữ dữ liệu khách. Hiện [AuthScreen](app/src/main/java/com/example/comnhalacanh/ui/auth/AuthScreen.kt) chỉ kiểm tra biểu mẫu và hiển thị bản xem trước.
+**Mục tiêu đầu tiên** là để người dùng đăng ký/đăng nhập bằng email hoặc Google, khôi phục phiên sau khi mở lại ứng dụng và đăng xuất mà vẫn giữ dữ liệu khách. Android và backend đã có luồng auth chung trong mã nguồn; cần deploy backend cùng migration 000004 trước khi nghiệm thu trên server thật.
 
-[TODO backend Go](https://github.com/4recr-uit/ComNhaLaCanh_Backend/blob/feat/auth/TODO.md) mô tả các phụ thuộc BE-01 đến BE-13. Hợp đồng 7 API email đã chốt trong OpenAPI và fixture dùng chung; handler chưa mở. Mốc 1–2 đã có DTO, UI state, policy, repository và MockWebServer. Tiếp tục kiểm thử với backend ở mốc 3–4.
+[TODO backend Go](https://github.com/4recr-uit/ComNhaLaCanh_Backend/blob/feat/auth/TODO.md) mô tả các phụ thuộc BE-01 đến BE-13. Hợp đồng email/password và Google được kiểm tra từ OpenAPI/fixture dùng chung. Backend đã có handler email và session chung; Android đã nối form email vào session manager.
 
 ## P0 · Đăng ký, đăng nhập và quản lý phiên
 
-- [x] **FE-01 · Khớp hợp đồng BE-01.** Đã có AuthApi/DTO/AuthRepository/error mapping cho register/verify-email/resend-verification/login/refresh/logout/me. Validation và fixture thống nhất với Go; xác minh xong trở về đăng nhập.
-- [ ] **FE-02 · Đăng ký và đăng nhập.** Tạo `AuthViewModel` và nối biểu mẫu hiện có. Khóa gửi lặp khi chờ, giữ tên và email khi lỗi, không lưu mật khẩu vào Bundle hay log. Chỉ chuyển màn hình sau khi server xác nhận. Bổ sung màn mã email 6 chữ số, gửi lại và countdown theo deadline.
-- [ ] **FE-03 · Lưu phiên.** Dùng khóa do Android Keystore quản lý để bảo vệ thông tin phiên cần lưu. Loại dữ liệu phiên khỏi backup và tách khỏi `GuestKitchen`. Gắn Bearer cho request cần xác thực tới đúng backend.
-- [ ] **FE-04 · Hết phiên.** Khi nhiều request nhận 401, chỉ làm mới phiên một lần. Chặn vòng lặp refresh và không tự động gửi lại câu chat. Khi token bị thu hồi, xóa phiên và mở đăng nhập. Khi mất mạng, giữ dữ liệu trên máy và cho phép thử lại.
-- [ ] **FE-05 · Điều hướng và hồ sơ.** Tích hợp vào AppContainer hiện có, giữ migration kitchen_v1 → kitchen_v2 và tách kitchen_cache theo guest/user. Khôi phục phiên ở `AppRoot`, thay thẻ khách trong `ProfileScreen` bằng thông tin từ `/v1/me` khi đăng nhập. Thêm đăng xuất, hủy request cũ và tách cache giữa tài khoản. Giữ lối vào **Khám phá trước**.
-- [ ] **FE-06 · Kiểm thử cùng BE-03 đến BE-06.** Cập nhật các test hiện đang mong đợi thông báo xem trước. Thử đăng ký, email trùng, sai mật khẩu, mở lại app, refresh đồng thời, mất mạng, đăng xuất và chuyển A → B. Xác nhận B không thấy tủ lạnh, hội thoại hay Sổ tay của A.
+- [x] **FE-01 · Khớp hợp đồng BE-01.** `AuthApi`/DTO/repository/error mapping khớp với register/login/refresh/logout/me và Google challenge/login. Email/password tạo tài khoản chưa xác minh email; không còn API OTP hoặc xác nhận email trong luồng này.
+- [x] **FE-02 · Đăng ký và đăng nhập.** Form có họ tên, email, mật khẩu và xác nhận mật khẩu khi đăng ký; form login dùng email/mật khẩu. Có validation và khóa thao tác khi gửi; mật khẩu giữ trong memory state để thử lại sau lỗi, không nằm trong `rememberSaveable`/Bundle. Chỉ mở app đã xác thực khi server trả session thành công.
+- [x] **FE-03 · Lưu phiên.** `SecureSessionStore` mã hóa phiên bằng Android Keystore, ghi tệp nguyên tử trong `noBackupFilesDir`. Một `SessionManager` ở phạm vi process được mọi Activity dùng chung; dùng access token cho `/v1/me` và API được bảo vệ.
+- [x] **FE-04 · Hết phiên.** Mutex tuần tự hóa refresh/logout; `429` trước rotation giữ refresh token cũ, lưu deadline từ `Retry-After` và chờ trước lần thử tiếp theo. Mất response hoặc process chết giữa rotation vẫn không phát lại token cũ. Lỗi mạng khi kiểm tra `/v1/me` giữ phiên đã cache; logout xóa phiên local trước lời gọi server.
+- [x] **FE-05 · Điều hướng và hồ sơ.** `AppRoot` khôi phục phiên, hiển thị hồ sơ `/v1/me`, đăng xuất và tạo container riêng cho guest/từng user. ViewModels bị hủy khi đổi tài khoản; dữ liệu local khách và tài khoản không trộn lẫn. Giữ migration `kitchen_v1` → `kitchen_v2` và lối vào **Khám phá trước**.
+- [ ] **FE-06 · Kiểm thử tích hợp với BE-03 đến BE-06.** Unit/contract và Android UI/storage tests đã chạy qua, gồm đăng ký/đăng nhập, refresh đồng thời, logout offline, khôi phục phiên và cô lập guest/user. Còn smoke test email trên server sau khi deploy backend mới và chạy migration 000004; xác nhận email trùng, sai mật khẩu, `/v1/me`, refresh và logout trên môi trường thật.
 
 **Nghiệm thu P0** — Trên Android, tạo tài khoản thử nghiệm → xem hồ sơ → mở lại app → đăng xuất → đăng nhập lại. Khách vẫn tìm món được và dữ liệu khách không tự nhập vào tài khoản.
 
-## P1 · Khôi phục tài khoản và đăng nhập Google
+## P1 · Khôi phục tài khoản và hoàn thiện provider
 
 - [ ] **FE-07 · Khôi phục mật khẩu cùng BE-07.** Nối màn hình quên mật khẩu, hiển thị thông báo chung, mở liên kết đặt lại và xử lý mã hết hạn hoặc đã dùng. Kiểm tra đăng nhập lại bằng mật khẩu mới.
-- [ ] **FE-08 · Google cùng BE-08.** Dùng Credential Manager, gửi ID token tới backend và xử lý hủy, lỗi xác minh hoặc yêu cầu liên kết tài khoản. Chỉ lưu phiên do backend cấp.
+- [x] **FE-08 · Google cùng BE-08.** Credential Manager nhận nonce từ backend, gửi ID token cùng challenge để Go xác minh. Android chỉ lưu session do backend cấp; đăng nhập Google dùng chung refresh/logout với email/password.
 
 ## P2 · Đồng bộ dữ liệu cá nhân
 

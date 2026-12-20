@@ -13,23 +13,25 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
     private val errorAdapter = ApiClient.moshi.adapter(ApiErrorEnvelope::class.java)
     private val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     private val token = Regex("[A-Za-z0-9_-]{43}")
+    private val base64UrlAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
-    override suspend fun register(displayName: String, email: String, password: String): AuthResult<PendingRegistration> {
-        if (!AuthPolicy.validName(displayName) || !AuthPolicy.validEmail(email) || !validPassword(password, registering = true)) return invalidInput()
-        return execute(202, { api.register(RegisterRequest(AuthPolicy.trim(displayName), AuthPolicy.trim(email), password)) }) {
-            require(uuid.matches(it.registrationId) && it.expiresIn > 0 && it.resendAfter >= 0)
-            PendingRegistration(it.registrationId, it.expiresIn, it.resendAfter)
+    override suspend fun googleChallenge(): AuthResult<GoogleChallenge> =
+        execute(200, { api.googleChallenge() }) {
+            require(uuid.matches(it.challengeId) && validToken(it.nonce) && it.expiresIn in 1..300)
+            it
+        }
+
+    override suspend fun googleLogin(idToken: String, challengeId: String): AuthResult<LoginSession> {
+        if (idToken.length !in 1..16384 || !uuid.matches(challengeId)) return invalidInput()
+        return execute(200, { api.googleLogin(GoogleLoginRequest(idToken, challengeId)) }) {
+            LoginSession(user(it.user), tokens(it.tokenType, it.accessToken, it.expiresIn, it.refreshToken, it.refreshExpiresAt))
         }
     }
-    override suspend fun verifyEmail(registrationId: String, code: String): AuthResult<Unit> {
-        if (!uuid.matches(registrationId) || !Regex("[0-9]{6}").matches(code)) return invalidInput()
-        return execute(200, { api.verifyEmail(VerifyEmailRequest(registrationId, code)) }) { require(it.status == "verified") }
-    }
-    override suspend fun resendVerification(registrationId: String): AuthResult<VerificationWindow> {
-        if (!uuid.matches(registrationId)) return invalidInput()
-        return execute(202, { api.resendVerification(ResendVerificationRequest(registrationId)) }) {
-            require(it.expiresIn > 0 && it.resendAfter >= 0)
-            VerificationWindow(it.expiresIn, it.resendAfter)
+
+    override suspend fun register(displayName: String, email: String, password: String): AuthResult<LoginSession> {
+        if (!AuthPolicy.validName(displayName) || !AuthPolicy.validEmail(email) || !validPassword(password, registering = true)) return invalidInput()
+        return execute(201, { api.register(RegisterRequest(AuthPolicy.trim(displayName), AuthPolicy.trim(email), password)) }) {
+            LoginSession(user(it.user), tokens(it.tokenType, it.accessToken, it.expiresIn, it.refreshToken, it.refreshExpiresAt))
         }
     }
     override suspend fun login(email: String, password: String): AuthResult<LoginSession> {
@@ -39,17 +41,17 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
         }
     }
     override suspend fun refresh(refreshToken: String): AuthResult<SessionTokens> {
-        if (!token.matches(refreshToken)) return invalidInput()
+        if (!validToken(refreshToken)) return invalidInput()
         return execute(200, { api.refresh(RefreshRequest(refreshToken)) }) {
             tokens(it.tokenType, it.accessToken, it.expiresIn, it.refreshToken, it.refreshExpiresAt)
         }
     }
     override suspend fun logout(refreshToken: String): AuthResult<Unit> {
-        if (!token.matches(refreshToken)) return invalidInput()
+        if (!validToken(refreshToken)) return invalidInput()
         return execute(204, { api.logout(RefreshRequest(refreshToken)) }, allowEmpty = true) { Unit }
     }
     override suspend fun me(accessToken: String): AuthResult<AuthUser> {
-        if (!token.matches(accessToken)) return invalidInput()
+        if (!validToken(accessToken)) return invalidInput()
         return execute(200, { api.me("Bearer $accessToken") }, transform = ::user)
     }
 
@@ -61,9 +63,15 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
         return AuthUser(dto.id, dto.displayName, dto.email, dto.emailVerified)
     }
     private fun tokens(type: String, access: String, expires: Int, refresh: String, until: String): SessionTokens {
-        require(type == "Bearer" && token.matches(access) && token.matches(refresh) && expires in 1..AuthPolicy.ACCESS_TOKEN_SECONDS)
+        require(type == "Bearer" && validToken(access) && validToken(refresh) && expires in 1..AuthPolicy.ACCESS_TOKEN_SECONDS)
         Instant.parse(until) // Validate RFC 3339 now; SessionManager interprets expiry later.
         return SessionTokens(access, expires, refresh, until)
+    }
+
+    private fun validToken(value: String): Boolean {
+        if (!token.matches(value)) return false
+        // Raw base64url encoding of 32 bytes has 2 unused low bits in the last symbol.
+        return (base64UrlAlphabet.indexOf(value.last()) and 0b11) == 0
     }
 
     private suspend fun <D, T> execute(
@@ -109,7 +117,7 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
         }
         val retryable = kind in setOf(AuthFailureKind.RateLimited, AuthFailureKind.Timeout, AuthFailureKind.Unavailable)
         return AuthFailure(kind, retryable && (dto?.retryable != false),
-            fieldErrors = dto?.fieldErrors.orEmpty().filterKeys { it in setOf("displayName", "email", "password", "registrationId", "code") },
+            fieldErrors = dto?.fieldErrors.orEmpty().filterKeys { it in setOf("displayName", "email", "password") },
             requestId = dto?.requestId ?: response.headers()["X-Request-Id"],
             retryAfterSeconds = response.headers()["Retry-After"]?.toLongOrNull()?.takeIf { it >= 0 },
             httpStatus = response.code())

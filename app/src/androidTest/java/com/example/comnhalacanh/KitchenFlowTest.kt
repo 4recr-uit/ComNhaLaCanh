@@ -78,8 +78,11 @@ class KitchenFlowTest {
         detail.performScrollToNode(hasTestTag("detail_servings_decrease"))
         repeat(2) { compose.onNodeWithTag("detail_servings_decrease").performClick() }
         compose.onNodeWithTag("detail_servings_value").assertTextEquals("2")
-        detail.performScrollToNode(hasText("250 g"))
-        compose.onNodeWithText("250 g").assertIsDisplayed()
+        // Servings update immediately; ingredient quantities arrive after the ViewModel debounce.
+        compose.awaitAssertion {
+            detail.performScrollToNode(hasText("250 g"))
+            compose.onNodeWithText("250 g").assertIsDisplayed()
+        }
         detail.performScrollToNode(hasTestTag("nutrition_total"))
         compose.onNodeWithText("320 kcal").assertExists()
         compose.onNodeWithTag("nutrition_total").performClick()
@@ -90,9 +93,10 @@ class KitchenFlowTest {
         compose.onNodeWithTag("ai_recipe_context").assertExists()
         compose.onNodeWithTag("ai_input").assertTextContains("2 người", substring = true)
         compose.onNodeWithTag("ai_send").performClick()
-        compose.mainClock.advanceTimeBy(1200)
-        compose.onNodeWithTag("ai_messages").performScrollToNode(hasText("Thịt ba chỉ · 250 g", substring = true))
-        compose.onNodeWithText("Thịt ba chỉ · 250 g", substring = true).assertIsDisplayed()
+        compose.awaitAssertion {
+            compose.onNodeWithTag("ai_messages").performScrollToNode(hasText("Thịt ba chỉ · 250 g", substring = true))
+            compose.onNodeWithText("Thịt ba chỉ · 250 g", substring = true).assertIsDisplayed()
+        }
         compose.onNodeWithTag("close_ai").performClick()
         compose.onNodeWithTag("detail_name").assertTextEquals("Thịt kho trứng")
         detail.performScrollToNode(hasTestTag("detail_servings_value"))

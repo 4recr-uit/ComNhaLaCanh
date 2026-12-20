@@ -32,6 +32,9 @@ fun ProfileScreen(
     onEditTaste: () -> Unit,
     onNotebook: () -> Unit,
     onSignIn: () -> Unit,
+    user: com.example.comnhalacanh.data.auth.AuthUser? = null,
+    onLogout: () -> Unit = {},
+    sessionMessage: String? = null,
 ) {
     LazyColumn(
         state = listState, modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("profile_list"),
@@ -52,12 +55,15 @@ fun ProfileScreen(
                             Icon(painterResource(R.drawable.ic_person), null, tint = BrandTerracotta, modifier = Modifier.padding(16.dp))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(stringResource(R.string.profile_guest_title), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(R.string.profile_guest_badge), color = TextSecondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("profile_guest"))
+                            Text(user?.displayName ?: stringResource(R.string.profile_guest_title), style = MaterialTheme.typography.titleSmall)
+                            Text(user?.email ?: stringResource(R.string.profile_guest_badge), color = TextSecondary, style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.testTag(if (user == null) "profile_guest" else "profile_user"))
                         }
                     }
-                    Text(stringResource(R.string.profile_account_note), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                    BrandPrimaryButton(stringResource(R.string.profile_sign_in), onSignIn, modifier = Modifier.testTag("profile_sign_in"), trailingIcon = null)
+                    Text(stringResource(if (user == null) R.string.profile_account_note else R.string.profile_signed_in_note), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    if (sessionMessage != null) Text(sessionMessage, color = MaterialTheme.colorScheme.error)
+                    if (user == null) BrandPrimaryButton(stringResource(R.string.profile_sign_in), onSignIn, modifier = Modifier.testTag("profile_sign_in"), trailingIcon = null)
+                    else OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().testTag("profile_logout")) { Text(stringResource(R.string.profile_logout)) }
                 }
             }
         }

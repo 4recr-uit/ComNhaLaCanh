@@ -20,7 +20,7 @@ class AuthContractTest {
     private lateinit var repository: AuthRepository
     private val mapAdapter = ApiClient.moshi.adapter<Map<String, Any?>>(Types.newParameterizedType(Map::class.java, String::class.java, Any::class.java))
     private val accessToken = "A".repeat(43)
-    private val refreshToken = "B".repeat(43)
+    private val refreshToken = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
 
     @Before fun start() {
         server = MockWebServer().also { it.start(InetAddress.getByAddress("localhost", byteArrayOf(127, 0, 0, 1)), 0) }
@@ -44,16 +44,21 @@ class AuthContractTest {
             server.enqueue(response)
             @Suppress("UNCHECKED_CAST") val input = case["request"] as Map<String, String>?
             val result = when (case["operation"]) {
-                "register" -> repository.register(input!!.getValue("displayName"), input.getValue("email"), input.getValue("password"))
-                "verify" -> repository.verifyEmail(input!!.getValue("registrationId"), input.getValue("code"))
-                "resend" -> repository.resendVerification(input!!.getValue("registrationId"))
+                "google_challenge" -> repository.googleChallenge()
+                "google_login" -> repository.googleLogin(input!!.getValue("idToken"), input.getValue("challengeId"))
+                "register", "register_conflict" -> repository.register(input!!.getValue("displayName"), input.getValue("email"), input.getValue("password"))
                 "login" -> repository.login(input!!.getValue("email"), input.getValue("password"))
                 "refresh" -> repository.refresh(refreshToken)
                 "logout" -> repository.logout(refreshToken)
                 "me" -> repository.me(accessToken)
                 else -> error("Unknown contract operation")
             }
-            assertTrue("${case["operation"]} failed", result is AuthResult.Success)
+            if (case["operation"] == "register_conflict") {
+                assertTrue("${case["operation"]} did not return failure", result is AuthResult.Failure)
+                assertEquals(409, (result as AuthResult.Failure).error.httpStatus)
+            } else {
+                assertTrue("${case["operation"]} failed", result is AuthResult.Success)
+            }
             val request = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
             assertEquals(case["path"], request.path)
             assertEquals(case["method"], request.method)
@@ -153,6 +158,7 @@ class AuthContractTest {
 
     @Test fun localValidationDoesNotSendInvalidInputOrHeaderInjection() = runBlocking {
         assertTrue(repository.me("token\r\nInjected: value") is AuthResult.Failure)
+        assertTrue(repository.me("B".repeat(43)) is AuthResult.Failure)
         assertTrue(repository.register("An", "an@example.com", "short") is AuthResult.Failure)
         assertTrue(repository.login("bad@email", "valid") is AuthResult.Failure)
         assertEquals(0, server.requestCount)
@@ -168,7 +174,7 @@ class AuthContractTest {
     @Test fun secretBearingObjectsDoNotIncludeSecretsInToString() {
         val secret = "do-not-print-this-secret"
         for (value in listOf(LoginRequest("an@example.com",secret), RegisterRequest("An","an@example.com",secret),
-            VerifyEmailRequest("id",secret), RefreshRequest(secret), SessionTokens(secret,900,secret,"date"))) {
+            RefreshRequest(secret), SessionTokens(secret,900,secret,"date"))) {
             assertFalse(value.toString().contains(secret))
         }
     }
