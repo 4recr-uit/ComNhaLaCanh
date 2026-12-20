@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.GuestKitchen
+import com.example.comnhalacanh.data.auth.AuthUser
 import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.di.DefaultAppContainer
 import com.example.comnhalacanh.domain.model.IngredientCatalogItem
@@ -72,6 +73,11 @@ fun MainScreen(
     preferences: SharedPreferences? = null,
     container: AppContainer? = null,
     onSignIn: () -> Unit = {},
+    user: AuthUser? = null,
+    scopeKey: String = container?.scopeKey ?: "guest",
+    isSigningOut: Boolean = false,
+    logoutUnconfirmedNotice: Boolean = false,
+    onSignOut: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resolvedContainer = remember(container, preferences, context) {
@@ -89,6 +95,7 @@ fun MainScreen(
     val tastes = kitchen.tastes
 
     val homeViewModel: HomeViewModel = viewModel(
+        key = "${scopeKey}_home",
         factory = singleVmFactory {
             HomeViewModel(
                 kitchenRepository = kitchenRepo,
@@ -98,6 +105,7 @@ fun MainScreen(
         },
     )
     val discoverViewModel: DiscoverViewModel = viewModel(
+        key = "${scopeKey}_discover",
         factory = singleVmFactory {
             DiscoverViewModel(
                 recipeRepository = resolvedContainer.recipeRepository,
@@ -106,11 +114,13 @@ fun MainScreen(
         },
     )
     val fridgeViewModel: FridgeViewModel = viewModel(
+        key = "${scopeKey}_fridge",
         factory = singleVmFactory {
             FridgeViewModel(ingredientRepository = resolvedContainer.ingredientRepository)
         },
     )
     val suggestionViewModel: SuggestionViewModel = viewModel(
+        key = "${scopeKey}_suggestion",
         factory = singleVmFactory {
             SuggestionViewModel(
                 kitchenRepository = kitchenRepo,
@@ -119,6 +129,7 @@ fun MainScreen(
         },
     )
     val notebookViewModel: NotebookViewModel = viewModel(
+        key = "${scopeKey}_notebook",
         factory = singleVmFactory {
             NotebookViewModel(
                 kitchenRepository = kitchenRepo,
@@ -127,6 +138,7 @@ fun MainScreen(
         },
     )
     val chatViewModel: ChatViewModel = viewModel(
+        key = "${scopeKey}_chat",
         factory = singleVmFactory {
             ChatViewModel(
                 chatRepository = resolvedContainer.chatRepository,
@@ -247,7 +259,7 @@ fun MainScreen(
                 else -> null
             }
             val detailViewModel: RecipeDetailViewModel = viewModel(
-                key = "detail_${activeRecipeId}_${initialServingsForDetail ?: 0}",
+                key = "${scopeKey}_detail_${activeRecipeId}_${initialServingsForDetail ?: 0}",
                 factory = singleVmFactory {
                     RecipeDetailViewModel(
                         recipeId = activeRecipeId,
@@ -406,6 +418,10 @@ fun MainScreen(
                     onEditTaste = { tasteEditor = true },
                     onNotebook = { tab = MainTab.Notebook },
                     onSignIn = onSignIn,
+                    user = user,
+                    isSigningOut = isSigningOut,
+                    logoutUnconfirmedNotice = logoutUnconfirmedNotice,
+                    onSignOut = onSignOut,
                 )
             } else {
                 LazyColumn(

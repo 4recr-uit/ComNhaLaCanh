@@ -6,6 +6,7 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="guest_kitchen.xml" />
+    <exclude domain="sharedpref" path="." />
     <exclude domain="file" path="kitchen_cache" />
+    <exclude domain="file" path="auth_session.enc" />
 </full-backup-content>

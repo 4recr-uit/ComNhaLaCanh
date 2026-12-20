@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.data.auth.AuthUser
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.theme.*
 
@@ -32,6 +33,10 @@ fun ProfileScreen(
     onEditTaste: () -> Unit,
     onNotebook: () -> Unit,
     onSignIn: () -> Unit,
+    user: AuthUser? = null,
+    isSigningOut: Boolean = false,
+    logoutUnconfirmedNotice: Boolean = false,
+    onSignOut: (() -> Unit)? = null,
 ) {
     LazyColumn(
         state = listState, modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("profile_list"),
@@ -44,20 +49,58 @@ fun ProfileScreen(
                 Text(stringResource(R.string.profile_subtitle), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        item("guest") {
+        if (logoutUnconfirmedNotice && user == null) {
+            item("logout_notice") {
+                Surface(color = OrganicOlive, shape = MaterialTheme.shapes.medium, modifier = Modifier.testTag("profile_logout_notice")) {
+                    Text(
+                        stringResource(R.string.profile_logout_unconfirmed),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    )
+                }
+            }
+        }
+        item("account") {
             Surface(color = OrganicPeach, shape = MaterialTheme.shapes.extraLarge) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Surface(color = BackgroundCream, shape = CircleShape, modifier = Modifier.size(64.dp)) {
-                            Icon(painterResource(R.drawable.ic_person), null, tint = BrandTerracotta, modifier = Modifier.padding(16.dp))
+                    if (user != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Surface(color = BackgroundCream, shape = CircleShape, modifier = Modifier.size(64.dp)) {
+                                Icon(painterResource(R.drawable.ic_person), null, tint = BrandTerracotta, modifier = Modifier.padding(16.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(user.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("profile_user_name"))
+                                Text(user.email, color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("profile_user_email"))
+                                if (user.emailVerified) {
+                                    Text(stringResource(R.string.profile_verified_badge), color = BrandOlive, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(stringResource(R.string.profile_guest_title), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(R.string.profile_guest_badge), color = TextSecondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("profile_guest"))
+                        if (onSignOut != null) {
+                            OutlinedButton(
+                                onClick = onSignOut,
+                                enabled = !isSigningOut,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_sign_out"),
+                            ) {
+                                Text(
+                                    stringResource(if (isSigningOut) R.string.profile_signing_out else R.string.profile_sign_out),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Surface(color = BackgroundCream, shape = CircleShape, modifier = Modifier.size(64.dp)) {
+                                Icon(painterResource(R.drawable.ic_person), null, tint = BrandTerracotta, modifier = Modifier.padding(16.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.profile_guest_title), style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.profile_guest_badge), color = TextSecondary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("profile_guest"))
+                            }
+                        }
+                        Text(stringResource(R.string.profile_account_note), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        BrandPrimaryButton(stringResource(R.string.profile_sign_in), onSignIn, modifier = Modifier.testTag("profile_sign_in"), trailingIcon = null)
                     }
-                    Text(stringResource(R.string.profile_account_note), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                    BrandPrimaryButton(stringResource(R.string.profile_sign_in), onSignIn, modifier = Modifier.testTag("profile_sign_in"), trailingIcon = null)
                 }
             }
         }

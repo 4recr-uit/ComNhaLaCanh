@@ -40,16 +40,11 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS, đồng thời giữ tủ lạnh, khẩu vị, sổ tay và cache đọc ngoại tuyến trên thiết bị. Xác thực tài khoản và đồng bộ đám mây theo user chưa triển khai ở backend.
 
-### Nền tảng xác thực email — mốc 1 và 2
+### Xác thực email và cách ly tài khoản — mốc 3–5 (độc lập với MockWebServer)
 
-Đã có `data/auth` (DTO, policy, AuthApi, AuthRepository/RemoteAuthRepository),
-`data/network` (Retrofit/OkHttp, Moshi, lỗi có cấu trúc) và `AuthUiState` cho luồng email.
-Validation đăng ký dùng mật khẩu 15–128 Unicode code point, thống nhất với Go.
-HTTP client không log credential, tự retry POST hoặc đi theo redirect.
+Đã nối `AuthViewModel`, `VerifyEmailScreen`, `KeystoreTokenStore` (AES-256-GCM trong Android Keystore, `noBackupFilesDir`), `SessionManager` (access token trong RAM, single-flight refresh, logout online/offline) và `UserStorageScope` (tách `SharedPreferences`, `kitchen_cache` và ViewModel theo từng server user ID và chế độ khách).
 
-Các lớp này được kiểm thử bằng MockWebServer; **chưa nối nút đăng ký/đăng nhập với server**.
-Giao diện vẫn ghi rõ bản xem trước. Màn xác minh email, ViewModel, TokenStore,
-SessionManager và điều hướng tài khoản thuộc các mốc sau.
+`AppRoot` điều hướng từ `Restoring`, `Guest`, `Authenticated`, `SessionUnavailable`. `ProfileScreen` hiển thị tên, email, trạng thái xác minh và nút đăng xuất khi đã đăng nhập, giữ nguyên lối vào **Khám phá trước**. Google và quên mật khẩu được ghi rõ chưa khả dụng. Đã vượt qua 91/91 unit test, lint 0 lỗi, build debug/release; kiểm thử xuyên suốt chờ bàn giao backend Go và hộp thư thử.
 
 Debug và release cùng mặc định `https://api.hdatuan.dev/`. Đổi host bằng
 `-PAPI_BASE_URL=https://staging.example.com/`; debug local dùng
