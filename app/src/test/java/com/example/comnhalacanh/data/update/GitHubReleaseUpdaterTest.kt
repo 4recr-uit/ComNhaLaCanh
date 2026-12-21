@@ -1,5 +1,6 @@
 package com.example.comnhalacanh.data.update
 
+import android.content.SharedPreferences
 import com.example.comnhalacanh.ui.update.AppUpdateViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -229,5 +230,204 @@ class GitHubReleaseUpdaterTest {
         assertFalse(vm.state.value.awaitingInstallPermission)
         assertFalse(vm.state.value.showDialog)
         assertEquals(1, launchedCount)
+    }
+
+    @Test
+    fun clientChecksOnEveryCallWithoutSixHourCooldownAndUsesEtag() = runTest {
+        MockWebServer().use { server ->
+            server.start()
+            val v100Json = """
+                {
+                  "tag_name": "v1.0.0",
+                  "draft": false,
+                  "prerelease": false,
+                  "body": "Bản 1.0.0",
+                  "assets": [
+                    {
+                      "name": "ComNhaLaCanh-v1.0.0.apk",
+                      "size": 100,
+                      "browser_download_url": "${server.url("/download/ComNhaLaCanh-v1.0.0.apk")}"
+                    }
+                  ]
+                }
+            """.trimIndent()
+            val v101Json = """
+                {
+                  "tag_name": "v1.0.1",
+                  "draft": false,
+                  "prerelease": false,
+                  "body": "Bản 1.0.1",
+                  "assets": [
+                    {
+                      "name": "ComNhaLaCanh-v1.0.1.apk",
+                      "size": 120,
+                      "browser_download_url": "${server.url("/download/ComNhaLaCanh-v1.0.1.apk")}"
+                    }
+                  ]
+                }
+            """.trimIndent()
+
+            var nowMs = 1_000_000L
+            val client = GitHubUpdateClient(
+                updatesDir = tempFolder.newFolder("updates-etag"),
+                preferences = InMemorySharedPreferences(),
+                latestReleaseUrl = server.url("/releases/latest").toString(),
+                allowTestHttp = true,
+                clockMs = { nowMs },
+            )
+
+            // First check -> 200 OK with ETag.
+            server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"etag-v100\"").setBody(v100Json))
+            val first = client.checkForUpdate(installedVersionCode = 1_000_001, force = false)
+            assertTrue(first is UpdateCheckResult.UpToDate)
+            val req1 = server.takeRequest()
+            assertNull(req1.getHeader("If-None-Match"))
+
+            // Second check 1 minute later (force = false) -> still hits network with If-None-Match.
+            nowMs += 60_000L
+            server.enqueue(MockResponse().setResponseCode(304))
+            val second = client.checkForUpdate(installedVersionCode = 1_000_001, force = false)
+            assertTrue(second is UpdateCheckResult.UpToDate)
+            val req2 = server.takeRequest()
+            assertEquals("\"etag-v100\"", req2.getHeader("If-None-Match"))
+
+            // Third check 1 minute later -> detects new release immediately.
+            nowMs += 60_000L
+            server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"etag-v101\"").setBody(v101Json))
+            val third = client.checkForUpdate(installedVersionCode = 1_000_001, force = false)
+            assertTrue(third is UpdateCheckResult.UpdateAvailable)
+            assertEquals("v1.0.1", (third as UpdateCheckResult.UpdateAvailable).release.tagName)
+            val req3 = server.takeRequest()
+            assertEquals("\"etag-v100\"", req3.getHeader("If-None-Match"))
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun viewModelChecksOnEveryAppOpenExceptConfigChangeAndRespectsSnoozePerVersion() = runTest {
+        val v101 = AppReleaseInfo(
+            tagName = "v1.0.1",
+            versionName = "1.0.1",
+            versionCode = 1_000_002,
+            releaseNotes = "Sửa lỗi",
+            apkName = "ComNhaLaCanh-v1.0.1.apk",
+            apkUrl = "https://github.com/4recr-uit/ComNhaLaCanh/releases/download/v1.0.1/ComNhaLaCanh-v1.0.1.apk",
+            apkSizeBytes = 10L,
+            sha256Hex = null,
+        )
+        val v102 = v101.copy(
+            tagName = "v1.0.2",
+            versionName = "1.0.2",
+            versionCode = 1_000_003,
+            apkName = "ComNhaLaCanh-v1.0.2.apk",
+            apkUrl = "https://github.com/4recr-uit/ComNhaLaCanh/releases/download/v1.0.2/ComNhaLaCanh-v1.0.2.apk",
+        )
+        var currentRelease: AppReleaseInfo? = v101
+        var checkCalls = 0
+        var snoozedTag: String? = null
+        val fakeClient = object : AppUpdateClient {
+            override suspend fun checkForUpdate(installedVersionCode: Int, force: Boolean): UpdateCheckResult {
+                checkCalls++
+                return currentRelease?.let(UpdateCheckResult::UpdateAvailable) ?: UpdateCheckResult.UpToDate
+            }
+
+            override suspend fun downloadApk(
+                release: AppReleaseInfo,
+                onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+            ): File = error("unused")
+
+            override fun isSnoozed(tagName: String): Boolean = snoozedTag == tagName
+            override fun snooze(tagName: String) { snoozedTag = tagName }
+        }
+
+        val vm = AppUpdateViewModel(
+            client = fakeClient,
+            installedVersionCode = 1_000_001,
+            installedVersionName = "1.0.0",
+            installLauncher = { InstallPrepResult.Launched },
+            canInstallChecker = { true },
+            openPermissionSettings = {},
+        )
+
+        // First open detects v1.0.1 and shows dialog.
+        vm.checkOnStartup()
+        advanceUntilIdle()
+        assertEquals(1, checkCalls)
+        assertTrue(vm.state.value.showDialog)
+
+        // User taps "Để sau" for v1.0.1.
+        vm.dismissDialog()
+        assertFalse(vm.state.value.showDialog)
+        assertEquals("v1.0.1", snoozedTag)
+
+        // Duplicate call while already in foreground does not re-check.
+        vm.checkOnStartup()
+        advanceUntilIdle()
+        assertEquals(1, checkCalls)
+
+        // Configuration change (rotation) does not trigger a new open check.
+        vm.onAppBackground(isChangingConfigurations = true)
+        vm.checkOnStartup()
+        advanceUntilIdle()
+        assertEquals(1, checkCalls)
+
+        // Returning from background checks again, but keeps dialog hidden for snoozed v1.0.1.
+        vm.onAppBackground(isChangingConfigurations = false)
+        vm.checkOnStartup()
+        advanceUntilIdle()
+        assertEquals(2, checkCalls)
+        assertFalse(vm.state.value.showDialog)
+        assertEquals("v1.0.1", vm.state.value.availableRelease?.tagName)
+
+        // Next open when a newer release v1.0.2 is published shows dialog immediately.
+        currentRelease = v102
+        vm.onAppBackground(isChangingConfigurations = false)
+        vm.checkOnStartup()
+        advanceUntilIdle()
+        assertEquals(3, checkCalls)
+        assertTrue(vm.state.value.showDialog)
+        assertEquals("v1.0.2", vm.state.value.availableRelease?.tagName)
+    }
+
+    private class InMemorySharedPreferences : SharedPreferences {
+        private val data = mutableMapOf<String, Any?>()
+
+        override fun getAll(): MutableMap<String, *> = data.toMutableMap()
+        override fun getString(key: String?, defValue: String?): String? = data[key] as? String ?: defValue
+        @Suppress("UNCHECKED_CAST")
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+            (data[key] as? Set<String>)?.toMutableSet() ?: defValues
+        override fun getInt(key: String?, defValue: Int): Int = data[key] as? Int ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = data[key] as? Long ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = data[key] as? Float ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = data[key] as? Boolean ?: defValue
+        override fun contains(key: String?): Boolean = data.containsKey(key)
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val pending = mutableMapOf<String, Any?>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply {
+                if (key != null) pending[key] = values?.toSet()
+            }
+            override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
+            override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
+            override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
+            override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
+            override fun remove(key: String?) = apply { if (key != null) pending[key] = null }
+            override fun clear() = apply { clearAll = true }
+            override fun commit(): Boolean {
+                apply()
+                return true
+            }
+            override fun apply() {
+                if (clearAll) data.clear()
+                for ((k, v) in pending) {
+                    if (v == null) data.remove(k) else data[k] = v
+                }
+            }
+        }
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     }
 }

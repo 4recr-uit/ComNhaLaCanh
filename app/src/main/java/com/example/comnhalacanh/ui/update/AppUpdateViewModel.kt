@@ -51,14 +51,23 @@ class AppUpdateViewModel(
     private val _state = MutableStateFlow(AppUpdateUiState(installedVersionName = installedVersionName))
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
 
-    private var startupChecked = false
+    private var pendingOpenCheck = true
+    private var suppressNextBackgroundReset = false
+    private var autoCheckJob: Job? = null
     private var downloadJob: Job? = null
 
     fun checkOnStartup() {
-        if (startupChecked) return
-        startupChecked = true
-        if (_state.value.checking || _state.value.downloading) return
-        viewModelScope.launch {
+        if (!pendingOpenCheck) return
+        pendingOpenCheck = false
+        if (
+            autoCheckJob?.isActive == true ||
+            _state.value.checking ||
+            _state.value.downloading ||
+            _state.value.awaitingInstallPermission
+        ) {
+            return
+        }
+        autoCheckJob = viewModelScope.launch {
             when (val result = client.checkForUpdate(installedVersionCode, force = false)) {
                 is UpdateCheckResult.UpdateAvailable -> {
                     val release = result.release
@@ -71,9 +80,27 @@ class AppUpdateViewModel(
                         )
                     }
                 }
-                UpdateCheckResult.UpToDate,
+                UpdateCheckResult.UpToDate -> {
+                    _state.update { current ->
+                        if (current.downloading || current.awaitingInstallPermission) {
+                            current
+                        } else {
+                            current.copy(
+                                availableRelease = null,
+                                showDialog = false,
+                                readyApkFile = null,
+                            )
+                        }
+                    }
+                }
                 is UpdateCheckResult.Failure -> Unit
             }
+        }
+    }
+
+    fun onAppBackground(isChangingConfigurations: Boolean = false) {
+        if (!isChangingConfigurations && !suppressNextBackgroundReset) {
+            pendingOpenCheck = true
         }
     }
 
@@ -202,10 +229,12 @@ class AppUpdateViewModel(
     }
 
     fun openInstallPermissionSettings() {
+        suppressNextBackgroundReset = true
         openPermissionSettings()
     }
 
     fun onHostResume() {
+        suppressNextBackgroundReset = false
         val current = _state.value
         if (!current.awaitingInstallPermission || !canInstallChecker()) return
         val file = current.readyApkFile
@@ -219,6 +248,7 @@ class AppUpdateViewModel(
     private fun triggerInstall(apkFile: File, promptSettingsImmediately: Boolean) {
         when (val result = installLauncher(apkFile)) {
             InstallPrepResult.Launched -> {
+                suppressNextBackgroundReset = true
                 _state.update {
                     it.copy(
                         awaitingInstallPermission = false,
@@ -238,6 +268,7 @@ class AppUpdateViewModel(
                     )
                 }
                 if (promptSettingsImmediately) {
+                    suppressNextBackgroundReset = true
                     openPermissionSettings()
                 }
             }
