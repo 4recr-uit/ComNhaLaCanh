@@ -63,6 +63,7 @@ fun AuthRoute(
     onLogin: (String, String) -> Unit = { _, _ -> },
     onRegister: (String, String, String) -> Unit = { _, _, _ -> },
     onClearMessage: () -> Unit = {},
+    onForgotPassword: () -> Unit = {},
     busy: Boolean = false,
     operation: SessionOperation? = null,
     message: String? = null,
@@ -190,6 +191,9 @@ fun AuthRoute(
                         )
                     }
 
+                    if (mode == AuthMode.Login) {
+                        TextButton(onClick = onForgotPassword, enabled = !busy, modifier = Modifier.testTag("forgot_password")) { Text("Quên mật khẩu?") }
+                    }
                     if (message != null) {
                         Spacer(Modifier.height(12.dp))
                         Text(

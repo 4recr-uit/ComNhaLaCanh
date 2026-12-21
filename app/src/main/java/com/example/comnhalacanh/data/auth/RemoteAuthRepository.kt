@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
-import java.time.Instant
+import java.time.OffsetDateTime
 
 class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
     private val errorAdapter = ApiClient.moshi.adapter(ApiErrorEnvelope::class.java)
@@ -55,6 +55,15 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
         return execute(200, { api.me("Bearer $accessToken") }, transform = ::user)
     }
 
+    suspend fun forgotPassword(email: String): AuthResult<Unit> {
+        if (!AuthPolicy.validEmail(email)) return invalidInput()
+        return execute(204, { api.forgotPassword(ForgotPasswordRequest(AuthPolicy.trim(email))) }, allowEmpty = true) { Unit }
+    }
+
+    suspend fun resetPassword(token: String, password: String): AuthResult<Unit> {
+        if (!validToken(token) || !validPassword(password, registering = true)) return invalidInput()
+        return execute(204, { api.resetPassword(ResetPasswordRequest(token, password)) }, allowEmpty = true) { Unit }
+    }
     private fun validPassword(password: String, registering: Boolean) = AuthPolicy.validUnicode(password) &&
         AuthPolicy.codePoints(password) in (if (registering) AuthPolicy.MIN_PASSWORD_LENGTH else 1)..AuthPolicy.MAX_PASSWORD_LENGTH
 
@@ -64,7 +73,7 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
     }
     private fun tokens(type: String, access: String, expires: Int, refresh: String, until: String): SessionTokens {
         require(type == "Bearer" && validToken(access) && validToken(refresh) && expires in 1..AuthPolicy.ACCESS_TOKEN_SECONDS)
-        Instant.parse(until) // Validate RFC 3339 now; SessionManager interprets expiry later.
+        OffsetDateTime.parse(until).toInstant() // Validate RFC 3339 now; SessionManager interprets expiry later.
         return SessionTokens(access, expires, refresh, until)
     }
 
@@ -81,7 +90,7 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
         if (!response.isSuccessful) AuthResult.Failure(httpFailure(response))
         else if (response.code() != status) invalidResponse()
         else if (allowEmpty && status == 204) {
-            // Only logout uses this branch; Retrofit intentionally has no body for HTTP 204.
+            // Retrofit intentionally has no body for HTTP 204.
             @Suppress("UNCHECKED_CAST")
             AuthResult.Success(Unit as T)
         } else {

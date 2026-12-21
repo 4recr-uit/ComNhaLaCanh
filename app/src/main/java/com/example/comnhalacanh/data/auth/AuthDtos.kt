@@ -1,6 +1,8 @@
 package com.example.comnhalacanh.data.auth
 
 // Secret-bearing classes deliberately do not generate data-class toString/copy methods.
+class ForgotPasswordRequest(val email: String)
+class ResetPasswordRequest(val token: String, val password: String)
 class RegisterRequest(val displayName: String, val email: String, val password: String)
 class LoginRequest(val email: String, val password: String)
 class RefreshRequest(val refreshToken: String)

@@ -27,12 +27,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.ui.auth.AuthRoute
+import com.example.comnhalacanh.ui.auth.PasswordRecoveryScreen
 import com.example.comnhalacanh.ui.home.MainScreen
 
 @Composable
 fun AppRoot(
     preferences: SharedPreferences? = null,
     container: AppContainer? = null,
+    resetToken: String? = null,
+    clearResetToken: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext))
@@ -47,6 +50,7 @@ fun AppRoot(
         onDispose { lifecycle.removeObserver(observer); auth.setForeground(false) }
     }
     val session by auth.state.collectAsStateWithLifecycle()
+    var showRecovery by remember { mutableStateOf(false) }
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
     var previousUser by remember { mutableStateOf<String?>(null) }
@@ -59,6 +63,19 @@ fun AppRoot(
     BackHandler(enabled = showAuth && explored && !session.busy) { showAuth = false }
     if (session.restoring) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    if (resetToken != null || showRecovery) {
+        key(resetToken) {
+            PasswordRecoveryScreen(token = resetToken,
+                onBack = { clearResetToken(); showRecovery = false; showAuth = session.user == null },
+                onResetDone = {
+                    clearResetToken()
+                    showRecovery = false
+                    showAuth = session.user == null
+                    auth.recheckSession()
+                })
+        }
         return
     }
     val resolvedContainer = remember(userId, container, preferences) {
@@ -76,6 +93,7 @@ fun AppRoot(
                 onLogin = auth::login,
                 onRegister = auth::register,
                 onClearMessage = auth::clearMessage,
+                onForgotPassword = { showRecovery = true },
                 busy = session.busy,
                 operation = session.operation,
                 message = session.message,

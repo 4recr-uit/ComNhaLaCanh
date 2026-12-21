@@ -22,10 +22,16 @@ class AuthScreenTest {
         compose.onNodeWithTag("google_sign_in").performScrollTo().performClick()
         compose.onNodeWithTag("guest_explore").performScrollTo().performClick()
         compose.onNodeWithTag("password").assertExists()
-        compose.onNodeWithText("Quên mật khẩu?").assertDoesNotExist()
+        compose.onNodeWithText("Quên mật khẩu?").assertExists()
         compose.runOnIdle { assertEquals(1, google); assertEquals(1, guest) }
     }
 
+    @Test fun forgotPasswordOpensRecovery() {
+        var opened = false
+        compose.setContent { ComNhaLaCanhTheme { AuthRoute(onForgotPassword = { opened = true }) } }
+        compose.onNodeWithTag("forgot_password").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, opened) }
+    }
     @Test fun registerFormValidatesLocallyAndCallsEmailRegister() {
         var submitted: List<String>? = null
         compose.setContent {
