@@ -98,6 +98,8 @@ fun MainScreen(
     val notebookSync = resolvedContainer.notebookSync
     val notebookSyncStatus = notebookSync?.status?.collectAsStateWithLifecycle()?.value
     val notebookLocal = notebookSync?.local?.state?.collectAsStateWithLifecycle()?.value
+    val notebookOffline = resolvedContainer.notebookOffline
+    val offlineStatus = notebookOffline?.status?.collectAsStateWithLifecycle()?.value
     val tastes = kitchen.tastes
 
     val homeViewModel: HomeViewModel = viewModel(
@@ -396,6 +398,9 @@ fun MainScreen(
                 )
             } else if (tab == MainTab.Notebook) {
                 NotebookScreen(
+                    offlineStatus = offlineStatus,
+                    onRetryOffline = { notebookOffline?.retry(); notebookViewModel.retry() },
+                    onRefreshOffline = { notebookOffline?.refresh() },
                     syncStatus = if (notebookLocal?.storageError == true) com.example.comnhalacanh.data.notebook.NotebookSyncStatus(
                         com.example.comnhalacanh.data.notebook.NotebookSyncPhase.Error,
                         stringResource(R.string.notebook_sync_storage_error),

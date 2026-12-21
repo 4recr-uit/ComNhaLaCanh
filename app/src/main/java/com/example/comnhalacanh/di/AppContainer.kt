@@ -10,6 +10,7 @@ import com.example.comnhalacanh.data.notebook.NotebookLocalStore
 import com.example.comnhalacanh.data.notebook.NotebookSync
 import com.example.comnhalacanh.data.notebook.PreferencesNotebookPersistence
 import com.example.comnhalacanh.data.local.KitchenLocalCache
+import com.example.comnhalacanh.data.offline.*
 import com.example.comnhalacanh.data.remote.ApiClient
 import com.example.comnhalacanh.data.repository.ChatRepository
 import com.example.comnhalacanh.data.repository.DefaultChatRepository
@@ -24,6 +25,7 @@ import com.example.comnhalacanh.data.repository.RecommendationRepository
 import java.io.File
 
 interface AppContainer {
+    val notebookOffline: NotebookOfflineManager? get() = null
     val notebookSync: NotebookSync? get() = null
     val kitchenRepository: KitchenRepository
     val ingredientRepository: IngredientRepository
@@ -46,6 +48,7 @@ class DefaultAppContainer(
         if (accountId == null) File(it.filesDir, "kitchen_cache") else File(it.noBackupFilesDir, "account_cache/$accountId")
     }
     private val localCache = KitchenLocalCache(cacheDir)
+    private val offlineStore = cacheDir?.let { OfflineRecipeStore(File(it, "notebook_offline")) }
     private val apiClient = ApiClient(baseUrl)
     private val notebookLocal = if (accountId != null && prefs != null) {
         NotebookLocalStore(PreferencesNotebookPersistence(prefs), GuestKitchen.load(prefs).savedIds)
@@ -63,9 +66,16 @@ class DefaultAppContainer(
 
     override val kitchenRepository: KitchenRepository = DefaultKitchenRepository(prefs, notebookLocal)
     override val ingredientRepository: IngredientRepository = DefaultIngredientRepository(apiClient.kitchenApi, localCache)
-    override val recipeRepository: RecipeRepository = DefaultRecipeRepository(apiClient.kitchenApi, localCache)
+    override val recipeRepository: RecipeRepository = DefaultRecipeRepository(apiClient.kitchenApi, localCache, offlineStore)
     override val recommendationRepository: RecommendationRepository = DefaultRecommendationRepository(apiClient.kitchenApi, localCache)
     override val chatRepository: ChatRepository = DefaultChatRepository(apiClient.chatApi)
+
+    override val notebookOffline: NotebookOfflineManager? = offlineStore?.let { store ->
+        val manager = (appContext as? ComNhaLaCanhApplication)?.authSessionManager
+        NotebookOfflineManager(kitchenRepository, store,
+            OfflineRecipeDownloader(apiClient.kitchenApi, localCache, store, HttpOfflineImageSource(apiClient.baseOkHttpClient, BuildConfig.DEBUG)),
+            activeAccount = { manager == null || manager.state.value.user?.id == accountId })
+    }
 
     companion object {
         @Volatile

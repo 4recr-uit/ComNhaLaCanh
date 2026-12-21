@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.notebook.NotebookSyncPhase
 import com.example.comnhalacanh.data.notebook.NotebookSyncStatus
+import com.example.comnhalacanh.data.offline.OfflineRecipeStatus
+import com.example.comnhalacanh.data.offline.OfflineRecipePhase
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.CacheNoticeBanner
@@ -51,6 +53,9 @@ fun NotebookScreen(
     syncStatus: NotebookSyncStatus? = null,
     pendingCount: Int = 0,
     onSync: () -> Unit = {},
+    offlineStatus: Map<String, OfflineRecipeStatus>? = null,
+    onRetryOffline: () -> Unit = {},
+    onRefreshOffline: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val query = uiState.query
@@ -84,6 +89,22 @@ fun NotebookScreen(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.weight(1f).testTag("notebook_count").semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                }
+            }
+        }
+        if (offlineStatus != null && savedIds.isNotEmpty()) {
+            item("offline") {
+                val ready = savedIds.count { offlineStatus[it]?.phase == OfflineRecipePhase.Ready }
+                val downloading = offlineStatus.values.any { it.phase == OfflineRecipePhase.Downloading }
+                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large, modifier = Modifier.testTag("notebook_offline")) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.notebook_offline_count, ready, savedIds.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("notebook_offline_count"))
+                        Text(stringResource(if (ready == savedIds.size) R.string.notebook_offline_ready_note else R.string.notebook_offline_pending_note), style = MaterialTheme.typography.bodySmall)
+                        if (downloading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = if (ready == savedIds.size) onRefreshOffline else onRetryOffline, enabled = !downloading, modifier = Modifier.testTag("notebook_offline_retry")) {
+                            Text(stringResource(if (ready == savedIds.size) R.string.notebook_offline_refresh else R.string.notebook_offline_retry))
+                        }
+                    }
                 }
             }
         }
@@ -157,12 +178,24 @@ fun NotebookScreen(
                 )
             }
             items(results, key = { it.id }) { recipe ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 RecipeRow(
                     recipe = recipe,
                     saved = true,
                     onSave = { focus.clearFocus(); onRemove(recipe) },
                     onOpen = { focus.clearFocus(); onOpen(recipe) },
                 )
+                    if (offlineStatus != null) {
+                        val status = offlineStatus[recipe.id]
+                        val label = when (status?.phase) {
+                            OfflineRecipePhase.Ready -> status.message ?: stringResource(R.string.notebook_offline_ready)
+                            OfflineRecipePhase.Downloading -> stringResource(R.string.notebook_offline_downloading)
+                            OfflineRecipePhase.Error -> status.message ?: stringResource(R.string.notebook_offline_pending)
+                            else -> stringResource(R.string.notebook_offline_pending)
+                        }
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.testTag("offline_${recipe.id}"))
+                    }
+                }
             }
             if (uiState.missingIds.isNotEmpty()) {
                 item("missing_recipes") {

@@ -33,6 +33,8 @@ import com.example.comnhalacanh.ui.auth.PasswordRecoveryScreen
 import com.example.comnhalacanh.ui.home.MainScreen
 import com.example.comnhalacanh.ui.update.AppUpdateDialog
 import com.example.comnhalacanh.ui.update.AppUpdateViewModel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppRoot(
@@ -87,11 +89,16 @@ fun AppRoot(
         return
     }
     val resolvedContainer = remember(userId, container, preferences) {
-        if (userId == null) container ?: DefaultAppContainer(context, preferences)
+        if (userId == null) container ?: if (preferences != null) DefaultAppContainer(context, preferences) else DefaultAppContainer.getInstance(context)
         else (context.applicationContext as com.example.comnhalacanh.ComNhaLaCanhApplication).accountContainer(userId)
     }
     LaunchedEffect(resolvedContainer, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { resolvedContainer.notebookSync?.run() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            coroutineScope {
+                launch { resolvedContainer.notebookSync?.run() }
+                launch { resolvedContainer.notebookOffline?.run() }
+            }
+        }
     }
     LaunchedEffect(autoCheckUpdates) {
         if (autoCheckUpdates) updater.checkOnStartup()

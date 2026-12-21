@@ -9,6 +9,14 @@
     <string name="notebook_show_all">Xem tất cả món đã lưu</string>
     <string name="notebook_results">Kết quả: %1$d / %2$d món đã lưu</string>
     <string name="notebook_local_note">Danh sách món đã lưu được giữ trên thiết bị này.</string>
+    <string name="notebook_offline_count">Đã tải đầy đủ %1$d/%2$d món</string>
+    <string name="notebook_offline_ready_note">Có thể xem công thức, ảnh đã cung cấp và đổi khẩu phần khi mất mạng. Bỏ lưu sẽ dọn bản tải của món.</string>
+    <string name="notebook_offline_pending_note">Ứng dụng tự tải nguyên liệu, bước nấu, mẹo, dinh dưỡng và ảnh khi đang mở. Giữ kết nối và đủ dung lượng để tải nốt các món còn thiếu.</string>
+    <string name="notebook_offline_ready">Sẵn sàng dùng offline</string>
+    <string name="notebook_offline_downloading">Đang tải bản offline…</string>
+    <string name="notebook_offline_pending">Chưa tải đầy đủ để dùng offline</string>
+    <string name="notebook_offline_retry">Thử tải lại</string>
+    <string name="notebook_offline_refresh">Cập nhật bản tải offline</string>
     <string name="notebook_sync_note">Sổ tay đồng bộ với tài khoản khi ứng dụng đang mở. Thay đổi khi mất mạng được giữ trên thiết bị và gửi lại khi có kết nối.</string>
     <string name="notebook_sync_busy">Đang đồng bộ Sổ tay…</string>
     <string name="notebook_sync_done">Sổ tay đã đồng bộ với tài khoản.</string>
