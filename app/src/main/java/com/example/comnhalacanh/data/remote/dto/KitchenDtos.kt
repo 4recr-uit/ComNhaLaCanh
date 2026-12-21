@@ -97,6 +97,14 @@ data class NutritionEstimateDto(
 )
 
 @Serializable
+data class OfflineScalingBasisDto(
+    val version: Int,
+    val baseServings: Int,
+    val ingredientQuantities: Map<String, Double>,
+    val nutritionPerServing: MacroMetricsDto? = null,
+)
+
+@Serializable
 data class RecipeDetailDto(
     val id: String,
     val title: String,
@@ -114,6 +122,7 @@ data class RecipeDetailDto(
     val steps: List<CookingStepDto> = emptyList(),
     val tips: List<String> = emptyList(),
     val nutrition: NutritionEstimateDto = NutritionEstimateDto(),
+    val offlineScaling: OfflineScalingBasisDto? = null,
 )
 
 @Serializable

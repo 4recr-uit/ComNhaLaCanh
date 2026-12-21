@@ -124,6 +124,9 @@ fun NutritionEstimateDto.toDomain(): NutritionEstimate = NutritionEstimate(
 )
 
 fun RecipeDetailDto.toDomain(): RecipeDetail = RecipeDetail(
+    offlineScaling = offlineScaling?.let { com.example.comnhalacanh.domain.model.OfflineScalingBasis(
+        it.version, it.baseServings, it.ingredientQuantities, it.nutritionPerServing?.toDomain(),
+    ) },
     id = id,
     title = title,
     summary = summary,

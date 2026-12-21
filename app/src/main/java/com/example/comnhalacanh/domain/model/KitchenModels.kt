@@ -102,6 +102,15 @@ data class NutritionEstimate(
 
 @Immutable
 @Serializable
+data class OfflineScalingBasis(
+    val version: Int,
+    val baseServings: Int,
+    val ingredientQuantities: Map<String, Double>,
+    val nutritionPerServing: MacroMetrics? = null,
+)
+
+@Immutable
+@Serializable
 data class RecipeDetail(
     val id: String,
     val title: String,
@@ -122,6 +131,7 @@ data class RecipeDetail(
         status = NutritionStatus.InsufficientData,
         servings = 1,
     ),
+    val offlineScaling: OfflineScalingBasis? = null,
 ) {
     fun toSummary(): RecipeSummary = RecipeSummary(
         id = id,
@@ -230,6 +240,7 @@ data class ChatReply(
 data class CachedData<T>(
     val data: T,
     val isFromCache: Boolean = false,
+    val warningMessage: String? = null,
 )
 
 @Immutable
