@@ -71,7 +71,7 @@ class KitchenFlowTest {
     }
 
     @Test fun servingsScaleTheIngredientsAndMacroTotalAndCarryThroughToChat() {
-        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer(), user = signedInTestUser) } }
         compose.onNodeWithTag("main_list").performScrollToNode(hasTestTag("open_thit-kho-trung"))
         compose.onNodeWithTag("open_thit-kho-trung").performClick()
         val detail = compose.onNodeWithTag("detail_list")

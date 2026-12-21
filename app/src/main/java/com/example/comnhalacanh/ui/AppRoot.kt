@@ -31,6 +31,8 @@ import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.ui.auth.AuthRoute
 import com.example.comnhalacanh.ui.auth.PasswordRecoveryScreen
 import com.example.comnhalacanh.ui.home.MainScreen
+import com.example.comnhalacanh.ui.ai.AiEntryRequest
+import com.example.comnhalacanh.data.auth.SessionManager
 import com.example.comnhalacanh.ui.update.AppUpdateDialog
 import com.example.comnhalacanh.ui.update.AppUpdateViewModel
 import kotlinx.coroutines.coroutineScope
@@ -43,9 +45,11 @@ fun AppRoot(
     resetToken: String? = null,
     clearResetToken: () -> Unit = {},
     autoCheckUpdates: Boolean = !BuildConfig.DEBUG,
+    sessionManager: SessionManager? = null,
+    accountContainerFactory: ((String) -> AppContainer)? = null,
 ) {
     val context = LocalContext.current
-    val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext))
+    val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext, sessionManager))
     val updater: AppUpdateViewModel = viewModel(factory = AppUpdateViewModel.Factory(context.applicationContext))
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, auth, updater) {
@@ -64,13 +68,19 @@ fun AppRoot(
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
     var previousUser by remember { mutableStateOf<String?>(null) }
+    var pendingAi by rememberSaveable(stateSaver = AiEntryRequest.Saver) { mutableStateOf<AiEntryRequest?>(null) }
+    var activeAi by rememberSaveable(stateSaver = AiEntryRequest.Saver) { mutableStateOf<AiEntryRequest?>(null) }
     val userId = session.user?.id
     LaunchedEffect(userId) {
         if (userId != null) { showAuth = false; explored = true }
-        else if (previousUser != null) { showAuth = true }
+        else if (previousUser != null) {
+            pendingAi = activeAi
+            activeAi = null
+            showAuth = true
+        }
         previousUser = userId
     }
-    BackHandler(enabled = showAuth && explored && !session.busy) { showAuth = false }
+    BackHandler(enabled = showAuth && explored && !session.busy) { pendingAi = null; showAuth = false }
     if (session.restoring) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
@@ -88,9 +98,10 @@ fun AppRoot(
         }
         return
     }
-    val resolvedContainer = remember(userId, container, preferences) {
+    val resolvedContainer = remember(userId, container, preferences, accountContainerFactory) {
         if (userId == null) container ?: if (preferences != null) DefaultAppContainer(context, preferences) else DefaultAppContainer.getInstance(context)
-        else (context.applicationContext as com.example.comnhalacanh.ComNhaLaCanhApplication).accountContainer(userId)
+        else accountContainerFactory?.invoke(userId)
+            ?: (context.applicationContext as com.example.comnhalacanh.ComNhaLaCanhApplication).accountContainer(userId)
     }
     LaunchedEffect(resolvedContainer, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -118,7 +129,7 @@ fun AppRoot(
         DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
         val screens = rememberSaveableStateHolder()
         if (showAuth) {
-            AuthRoute(onExplore = { explored = true; showAuth = false },
+            AuthRoute(onExplore = { pendingAi = null; explored = true; showAuth = false },
                 onGoogleSignIn = { auth.signIn(context) },
                 onLogin = auth::login,
                 onRegister = auth::register,
@@ -134,8 +145,12 @@ fun AppRoot(
                     MainScreen(
                         container = resolvedContainer,
                         onSignIn = { showAuth = true },
+                        onAiSignIn = { entry -> pendingAi = entry; showAuth = true },
+                        aiEntryRequest = pendingAi,
+                        onAiEntryConsumed = { pendingAi = null },
+                        onAiVisibilityChanged = { activeAi = it },
                         user = session.user,
-                        onLogout = auth::logout,
+                        onLogout = { pendingAi = null; activeAi = null; auth.logout() },
                         sessionMessage = session.message,
                         updateState = updateState,
                         onCheckUpdate = updater::checkManually,

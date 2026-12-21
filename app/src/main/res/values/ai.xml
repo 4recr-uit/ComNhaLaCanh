@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ai_sign_in_title">Đăng nhập để dùng Bếp AI</string>
+    <string name="ai_sign_in_body">Đăng nhập để hỏi cách nấu, thay thế nguyên liệu và điều chỉnh món ăn cùng Bếp AI.</string>
+    <string name="ai_sign_in_confirm">Đăng nhập</string>
+    <string name="ai_sign_in_later">Để sau</string>
     <string name="nav_ai">Bếp AI</string>
     <string name="ai_open">Mở trợ lý Bếp AI</string>
     <string name="ai_close">Quay lại màn trước</string>

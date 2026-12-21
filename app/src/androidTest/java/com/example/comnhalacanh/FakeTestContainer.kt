@@ -45,6 +45,9 @@ class FakeTestContainer(
     preferences: SharedPreferences? = null,
     var chatOffline503: Boolean = false,
 ) : AppContainer {
+    var chatRequestCount = 0
+    var lastChatPantry: List<PantryItem> = emptyList()
+    var lastChatServings: Int? = null
     override val kitchenRepository: KitchenRepository = DefaultKitchenRepository(preferences)
 
     private val catalogItems = SeedFallbackCatalog.items
@@ -217,6 +220,9 @@ class FakeTestContainer(
             turnId: String, message: String, recipeId: String?, servings: Int?,
             pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
         ): ChatReply {
+            chatRequestCount++
+            lastChatPantry = pantry
+            lastChatServings = servings
             if (chatOffline503) {
                 throw AppException(
                     AppError(
