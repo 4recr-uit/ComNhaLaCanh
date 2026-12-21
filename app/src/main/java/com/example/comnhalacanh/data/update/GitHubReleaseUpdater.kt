@@ -152,8 +152,9 @@ class GitHubUpdateClient(
         .newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
-        .followRedirects(allowTestHttp)
-        .followSslRedirects(true)
+        // GitHub redirects release downloads to a signed asset URL.
+        .followRedirects(true)
+        .followSslRedirects(false)
         .addNetworkInterceptor { chain ->
             val url = chain.request().url
             if (!allowTestHttp) {
