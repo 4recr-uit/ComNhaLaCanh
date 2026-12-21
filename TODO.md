@@ -1,6 +1,6 @@
 # TODO Android · Tài khoản và đồng bộ dữ liệu
 
-**Cập nhật 21/12/2026:** đã triển khai đồng bộ Sổ tay ở Android và backend trên working tree dựa trên `ac6c783`/`adf33b0`. Xem [tiến độ tổng thể và kiểm chứng](PROGRESS.md). Bước tiếp theo sau nghiệm thu/phát hành Sổ tay: **đồng bộ khẩu vị → Tủ lạnh → nhập dữ liệu khách có xác nhận**. Các lỗi phát hành bên dưới vẫn được giữ riêng.
+**Cập nhật 21/12/2026:** đồng bộ Sổ tay đã được người dùng commit. Đợt này hoàn thiện Sổ tay offline trên working tree dựa trên Android `a854448`/backend `37a2f56`: tự tải đầy đủ công thức/ảnh, tìm nội dung đã tải và đổi khẩu phần khi mất mạng. Chưa stage, commit hoặc deploy thay đổi offline. Xem [tiến độ và kiểm chứng](PROGRESS.md).
 
 **Mục tiêu đầu tiên** là để người dùng đăng ký/đăng nhập bằng email hoặc Google, khôi phục phiên sau khi mở lại ứng dụng và đăng xuất mà vẫn giữ dữ liệu khách. Backend cùng migration 000004 đã được deploy; người dùng đã xác nhận đăng ký/đăng nhập email và đăng nhập Google thành công trên Android.
 
@@ -42,20 +42,30 @@
 - [x] **UPD-01 · Cập nhật qua GitHub Release.** PR #11 đã merge ngày 21/12/2026: kiểm tra tự động/thủ công, thông tin phiên bản và thay đổi, tải APK với tiến độ/hủy, kiểm tra gói tải và chuyển sang trình cài đặt Android. Có unit test parser/client/ViewModel. Đã thay icon launcher.
 - [ ] **UPD-02 · Nghiệm thu trên thiết bị.** Cài bản cũ → nhận bản mới → tải/hủy/thử lại → cấp quyền cài đặt nếu cần → nâng cấp bằng APK cùng chứng thư. Xác nhận phiên đăng nhập, Tủ lạnh, Sổ tay và khẩu vị vẫn còn sau nâng cấp; kiểm tra lỗi mạng và khi đang ở bản mới nhất. Chưa chạy ca này trong lần rà soát tiến độ.
 
+## Sổ tay offline · Đã triển khai
+
+- [x] **OFF-01 · Tải theo bookmark.** Khách và từng tài khoản có vùng tải riêng; tự tải khi lưu hoặc nhận bookmark từ đồng bộ. Hàng đợi khôi phục từ saved IDs và file đã ghi; tiếp tục phần ảnh còn thiếu khi mở app/có mạng. Có trạng thái tải đủ/chưa đủ, lỗi, thử lại.
+- [x] **OFF-02 · Giữ đầy đủ nội dung.** Lưu nguyên liệu, bước nấu, mẹo, nguồn, dinh dưỡng, ảnh bìa và ảnh bước nấu được cung cấp. Bản tải không bị giới hạn 40 biến thể của cache xem gần đây. File ghi hoàn chỉnh mới được sử dụng; phục hồi backup nếu thay thế JSON bị ngắt.
+- [x] **OFF-03 · Ảnh và cập nhật.** Kiểm tra kiểu/giới hạn 10 MiB/giải mã ảnh trên Android. Không báo sẵn sàng nếu thiếu ảnh. Cập nhật bản tải giữ manifest cũ cho tới khi ảnh mới đầy đủ; lỗi giữ bản cũ. Bỏ lưu dọn file sau khoảng Hoàn tác, không xóa nhầm vùng tài khoản khác.
+- [x] **OFF-04 · Khẩu phần.** Tính từ `offlineScaling` gốc, giữ nguyên lượng chưa biết và trạng thái dinh dưỡng. Legacy/server cũ vẫn tính từ bản đã tải với cảnh báo làm tròn. Không trả nhầm biến thể khẩu phần, không chờ vô hạn, không gắn lượng cũ vào nhãn mới; đã bỏ request chi tiết trùng khi nhận khẩu phần mặc định.
+- [x] **OFF-05 · Tìm trong bản tải.** Tìm tên món/nguyên liệu đã tải, không phân biệt hoa thường/dấu; danh sách tải và nội dung đọc được ngay sau khi tạo lại repository, không cần gọi server.
+- [x] **OFF-06 · Mở lại tài khoản khi mất mạng.** Không refresh hoặc kiểm tra hồ sơ khi thiết bị chưa có Internet đã xác nhận; giữ tài khoản cache để xem Sổ tay nếu phiên chưa hết hạn hoàn toàn. Không cấp access token hết hạn cho API; refresh dang dở/phiên hết hạn hoàn toàn vẫn bị xóa như trước. Có unit test offline → kết nối lại → refresh một lần.
+- [ ] **OFF-07 · Phát hành.** Cập nhật backend có `offlineScaling` trước để đổi khẩu phần chính xác như online; không cần migration DB mới. Chưa phát hành APK hoặc nghiệm thu production trong lượt này. Việc tải chỉ chạy khi ứng dụng đang mở.
+
 ## Lỗi cần xử lý trước khi phát hành bản tích hợp API
 
-- [ ] **Khẩu phần khi offline.** Cache chỉ có 2 phần, đổi sang 4 phần rồi kiểm tra app dừng tải, báo thiếu dữ liệu và không gắn nhãn 4 phần cho định lượng 2 phần.
+- [x] **Khẩu phần khi offline.** Đã sửa bằng tính từ bản tải/dữ liệu gốc; kiểm thử 2 → 4, đổi nhanh nhiều lần, nguồn trả sai khẩu phần, lượng chưa biết và dinh dưỡng thiếu. Loader kết thúc và nhãn dữ liệu đang hiển thị luôn khớp khẩu phần thực tế.
 - [ ] **Khám phá.** Khi đổi truy vấn rồi gặp 503, không hiển thị kết quả và cursor cũ dưới bộ lọc mới. Hiện nút thử lại. Tách cache xem trước `pageSize=1` khỏi cache trang đầu.
 - [x] **Sổ tay.** Tìm theo nguyên liệu bằng query API giới hạn trong IDs đã lưu, xử lý phân trang và hủy kết quả cũ. Lỗi mạng giữ bookmark và hiện thử lại. Có regression test cho truy vấn nguyên liệu, phản hồi cũ và offline.
 - [ ] **Bếp AI.** Đối chiếu `turnId` trong phản hồi trước khi cập nhật hội thoại. Giữ test 503 → thử lại bằng mock khi máy AI tắt. Tôn trọng `Retry-After` khi gặp 429.
-- [ ] **Request trùng.** Chia sẻ kết quả gợi ý của Trang chủ và Tủ lạnh khi đầu vào giống nhau. Kiểm tra lần đầu mở chi tiết không tải lại cùng công thức chỉ vì đã nhận khẩu phần mặc định.
+- [ ] **Request trùng.** Còn chia sẻ kết quả gợi ý Trang chủ/Tủ lạnh khi đầu vào giống nhau. Đã sửa request chi tiết trùng khi nhận khẩu phần mặc định và có regression test.
 - [x] **Kiểm thử hồi quy sau merge.** Đã sửa chờ debounce, xóa query Sổ tay và kỳ vọng tìm kiếm theo từng từ của API. Không bỏ assertion hoặc bỏ qua test.
 
 Kết quả kiểm tra cập nhật ngày 21/12/2026:
 
-- Unit test trên working tree mới: **116/116 qua**, không lỗi/bỏ qua; lint **0 lỗi, 30 cảnh báo**. Có kiểm thử mất response, hai thiết bị, ý định mới khi request cũ đang chờ, lỗi lưu bền, đổi tài khoản, nhiều Activity và `Retry-After`.
-- Build debug, release và APK instrumentation đã thành công. Instrumentation bản cuối **64/64 qua**, không lỗi/bỏ qua trên `Recovery_Test` (API 37), gồm HTTP/PostgreSQL thật qua `adb reverse`; chi tiết ở [PROGRESS.md](PROGRESS.md).
-- OpenAPI hợp lệ, **9 auth + 6 notebook examples** hợp lệ; fixture auth, notebook và auth policy khớp giữa hai repo.
+- Unit test đợt offline: **142/142 qua**, không lỗi/bỏ qua; lint **0 lỗi, 30 cảnh báo**. Gồm 70 trường hợp đối chiếu Go/Android trong một test và các ca ảnh, file lỗi, retry, cập nhật, Hoàn tác, khôi phục, đổi tài khoản, đối chiếu Tủ lạnh online và phiên tài khoản khi offline.
+- Build debug/release đã thành công; **68/68 instrumentation qua**, không lỗi/bỏ qua trên `Recovery_Test` (API 37), gồm 4 ca offline mới và backend/PostgreSQL thật. Lượt cuối chạy lại sau bảo vệ phiên offline đã hoàn tất thành công; chi tiết ở [PROGRESS.md](PROGRESS.md).
+- OpenAPI hợp lệ; **9 auth + 6 notebook + 70 offline cases** hợp lệ, fixture và auth policy khớp giữa hai repo.
 - Backend đã qua `go test -race -count=1 ./...` với PostgreSQL biệt lập, vet/build và Docker E2E có Sổ tay. Không truy vấn CI/CD hoặc deploy production trong lượt này.
 
 Chạy `./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug`. Với thiết bị hoặc máy ảo thử nghiệm, chạy thêm `./gradlew :app:connectedDebugAndroidTest`. Trên Windows dùng `.\gradlew.bat`.

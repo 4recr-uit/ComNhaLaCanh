@@ -1,6 +1,6 @@
 # Tiến độ và ưu tiên sản phẩm
 
-**Cập nhật: 21/12/2026.** Đã triển khai đồng bộ Sổ tay trên working tree Android/backend dựa trên `ac6c783`/`adf33b0`; dataset giữ nguyên `50c0467`. Chưa commit, deploy hoặc nghiệm thu production trong lượt này. Các kết quả bên dưới phân biệt kiểm thử local với trạng thái phát hành.
+**Cập nhật: 21/12/2026.** Người dùng đã commit đồng bộ Sổ tay. Đợt hiện tại bổ sung Sổ tay offline trên working tree Android `a854448` và backend `37a2f56`; dataset giữ nguyên. Chưa stage/commit, deploy hoặc nghiệm thu production cho thay đổi offline. Các kết quả bên dưới phân biệt kiểm thử local với trạng thái phát hành.
 
 ## Trạng thái hiện tại
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Tìm món từ Tủ lạnh | Thêm/sửa/xóa nguyên liệu, số người, thời gian; gợi ý Nấu ngay / Cần kiểm tra / Cần bổ sung qua API | Sửa các lỗi offline và request trùng trong TODO |
 | Khám phá | Tìm kiếm, bộ lọc và cursor pagination qua API | Không giữ kết quả/cursor của truy vấn cũ khi truy vấn mới lỗi; tách cache theo kích thước trang |
-| Công thức, dinh dưỡng, Sổ tay | Định lượng, dinh dưỡng, tìm trong món đã lưu; Sổ tay tài khoản đồng bộ qua API, có outbox offline và xử lý gửi lại/xung đột | Nghiệm thu lỗi khẩu phần offline riêng; deploy backend/migration 000006 để bật đồng bộ trên production |
+| Công thức, dinh dưỡng, Sổ tay | Đồng bộ bookmark; tự tải đầy đủ công thức/ảnh, tìm nội dung đã tải và đổi khẩu phần offline, giữ lượng chưa biết và trạng thái dinh dưỡng | Phát hành backend có metadata `offlineScaling` và Android mới; chế độ đồng bộ vẫn cần migration 000006 nếu server chưa có |
 | Khẩu vị | Lưu cục bộ; dùng trong gợi ý và Bếp AI | Chưa khôi phục từ server khi đổi thiết bị |
 | Tài khoản | Email/password và Google dùng chung session; khôi phục phiên, hồ sơ, đăng xuất; vùng dữ liệu riêng cho khách/từng tài khoản | Đăng ký/đăng nhập email và Google đã được người dùng xác nhận trước đây; checklist production về restore/refresh/logout và lỗi đăng nhập vẫn mở ở FE-06 |
 | Quên mật khẩu | Android App Link, API forgot/reset, hàng đợi gửi email Resend, migration 000005 và kiểm thử | Chưa xác minh lại luồng gửi thư → mở liên kết → đổi mật khẩu trên production trong lần rà soát này |
@@ -26,7 +26,7 @@ Mỗi ý định thêm/bỏ lưu có UUID và revision. Server áp dụng thao t
 
 | Thứ tự | Công việc | Lý do |
 |---|---|---|
-| 0 | Đóng lỗi khẩu phần offline, Khám phá/cache và lỗi phản hồi Bếp AI; hoàn tất nghiệm thu tài khoản/cập nhật APK | Điều kiện phát hành để dữ liệu và trạng thái hiển thị đáng tin cậy |
+| 0 | Khẩu phần offline đã sửa; còn Khám phá/cache và lỗi phản hồi Bếp AI, nghiệm thu tài khoản/cập nhật APK | Điều kiện phát hành để dữ liệu và trạng thái hiển thị đáng tin cậy |
 | 1 | Phát hành Sổ tay đã triển khai; tiếp đến đồng bộ khẩu vị → Tủ lạnh → nhập dữ liệu khách | Hợp đồng Sổ tay đã là cơ sở cho đồng bộ, nhưng cần thiết kế xung đột riêng cho thiết lập và định lượng |
 | 2 | Danh sách đi chợ từ nguyên liệu còn thiếu | Nối bước chọn món với chuẩn bị bữa ăn; tận dụng kết quả so khớp nguyên liệu đã có |
 | 3 | Thực đơn nhiều ngày | Làm sau khi dữ liệu cá nhân và danh sách đi chợ ổn định; cần xử lý nhiều món/khẩu phần cùng lúc |
@@ -58,18 +58,31 @@ Kiểm thử Android E2E dùng hai vùng lưu thiết bị độc lập và hai 
 - **Tủ lạnh:** giữ ID nguyên liệu, đơn vị, trạng thái và phân biệt lượng chưa biết với số 0. Thử lại không cộng đôi lượng; có thao tác xóa và kiểm thử hai thiết bị.
 - **Nhập dữ liệu khách FE-10/BE-11:** xem trước Sổ tay, khẩu vị, Tủ lạnh sẽ nhập; cho bỏ qua. Chỉ gửi khi người dùng xác nhận, giữ dữ liệu gốc và các mục chưa được server xác nhận để tiếp tục khi lỗi mạng.
 
+## Đợt hoàn thiện Sổ tay offline
+
+- **Tải tự động:** theo saved IDs của khách/từng tài khoản, gồm cả ID nhận từ đồng bộ. Tải toàn bộ nguyên liệu, hướng dẫn, mẹo, nguồn, trạng thái/dữ liệu dinh dưỡng, ảnh bìa và ảnh bước nấu được API cung cấp. Hàng đợi được khôi phục từ bookmark và file bền khi mở lại app.
+- **Bản tải được bảo vệ:** nằm trong `notebook_offline` của đúng vùng cache tài khoản/khách; không bị dọn theo giới hạn 40 biến thể chi tiết hoặc 300 summary của cache xem gần đây. Danh sách Sổ tay đọc summary từ bản tải nên không phụ thuộc cache summary còn tồn tại.
+- **Hoàn tất có kiểm chứng:** chỉ báo sẵn sàng khi nội dung hợp lệ và mọi ảnh có thể giải mã trên thiết bị. Ảnh tối đa 10 MiB; ảnh hỏng, không hỗ trợ, thiếu ảnh hoặc hết dung lượng giữ trạng thái chưa đầy đủ. Nội dung văn bản đã tải vẫn giữ để đọc và thử lại phần thiếu.
+- **Khẩu phần offline:** sửa nhánh trả nhầm cache khẩu phần khác gây chờ vô hạn. Android tính từ `offlineScaling` nguyên bản, không cộng dồn từ kết quả đã làm tròn. Giữ lượng chưa biết và trạng thái `complete`/`partial`/`insufficient_data`; dữ liệu cũ thiếu basis có cảnh báo sai số do làm tròn. Nhãn phần dữ liệu đang hiển thị tách khỏi số phần người dùng đang yêu cầu.
+- **Tìm kiếm:** khi các món có bản tải, tìm trực tiếp theo tên món/summary/tên nguyên liệu, không phân biệt dấu và hoa thường, không gọi server. Các tên/alias không nằm trong nội dung đã tải không được bổ sung bằng suy đoán.
+- **Lỗi mạng và vòng đời:** dừng batch sau lỗi mạng chung, thử lại định kỳ và luân phiên để một nguồn lỗi không chặn món khác; tôn trọng `Retry-After` dạng giây trong phiên tải. Hủy theo vòng đời/tài khoản và kiểm tra bookmark trước khi ghi kết quả muộn. Không có worker tải khi app đóng.
+- **Khôi phục tài khoản offline:** giữ tài khoản cache khi access token hết hạn nhưng phiên chưa hết hạn hoàn toàn và chưa có Internet đã xác nhận. Không gửi refresh lúc offline, không trả access token đã hết hạn cho API; nối lại mạng mới refresh. Phiên hết hạn hoàn toàn hoặc refresh dang dở vẫn bị xử lý như cũ. Android thêm quyền thông thường `ACCESS_NETWORK_STATE`, không có hộp thoại xin quyền.
+- **Cập nhật an toàn:** nút Cập nhật bản tải offline lấy công thức mới. Với món đã tải đủ, giữ manifest cũ cho tới khi toàn bộ ảnh mới được ghi xong; lỗi giữ bản cũ dùng được. Bỏ lưu dọn file sau khoảng Hoàn tác, giữ vùng tải tài khoản khác.
+- **Backend:** GET recipe thêm metadata tùy chọn `offlineScaling` (version, baseServings, lượng gốc theo ID dòng và dinh dưỡng một phần chưa làm tròn). Chuẩn hóa phép tính dinh dưỡng từ cùng một basis trước khi nhân khẩu phần và làm tròn đầu ra. Không thêm migration, không thay hợp đồng đồng bộ bookmark.
+
+**Giới hạn còn lại:** phải chờ nhãn sẵn sàng trước khi trông cậy vào toàn bộ ảnh offline. Dữ liệu đã tải là snapshot, dùng nút cập nhật khi muốn bản mới. Gợi ý món mới và Bếp AI vẫn cần server. Đợt này không triển khai đồng bộ khẩu vị, Tủ lạnh hoặc nhập dữ liệu khách.
+
 ## Nội dung món ăn cần cải thiện cùng lộ trình
 
 Backend có `data/seed.json` gồm **9 công thức, 23 nguyên liệu**; đây là số trong file seed của repo, chưa phải số bản ghi production. Dataset có pipeline chuẩn hóa/kiểm định riêng, nhưng chưa thấy luồng chuyển dữ liệu đó vào catalog hiện tại được nghiệm thu.
 
 Trước khi mở rộng số món, cần đối chiếu schema và ánh xạ ID nguyên liệu/công thức, đơn vị, khẩu phần, dữ liệu thiếu, nguồn và quyền sử dụng nội dung. Nhập thử tập nhỏ vào DB thử nghiệm; kiểm tra tìm kiếm, gợi ý, định lượng và nhập lại không nhân đôi. Không thay seed hoặc nhập thẳng toàn bộ dataset vào production trong bước cập nhật tiến độ.
 
-## Kết quả kiểm chứng bản đồng bộ
+## Kết quả kiểm chứng đợt offline
 
-- Android: **116/116 unit test qua**, lint **0 lỗi, 30 cảnh báo**; build debug, release và APK instrumentation thành công. D8 đã cảnh báo tương thích Kotlin metadata trong lượt build release đầu; build cuối vẫn thành công, chưa nâng phiên bản tooling trong phạm vi này.
-- Instrumentation bản cuối: **64/64 qua**, không lỗi/không bỏ qua, trên `Recovery_Test` (API 37), chọn bằng `ANDROID_SERIAL=emulator-5556`. Bao gồm 4 ca Sổ tay mới và luồng Android → Go → PostgreSQL thật qua `adb reverse`/`127.0.0.1:18081`; lệnh Gradle hoàn tất thành công trong 4 phút 50 giây.
+- Android: **142/142 unit test qua**, không lỗi/bỏ qua; lint **0 lỗi, 30 cảnh báo**; build debug/release thành công. Có test đối chiếu 70 trường hợp, cache bị dọn, ảnh/file lỗi, khôi phục backup, lỗi ghi, Hoàn tác, retry/fairness, cập nhật bị ngắt, đổi tài khoản, giữ đối chiếu Tủ lạnh online và khôi phục phiên khi offline.
+- Instrumentation bản cuối: **68/68 qua**, không lỗi/bỏ qua, trên `Recovery_Test` (API 37). Gồm 4 ca offline mới: Go thật → tạo lại storage → tính khẩu phần không server; tải/giải mã ảnh thật → tắt HTTP server → tìm nguyên liệu và xem/đổi phần; ảnh hỏng; nhãn dữ liệu khi đang đổi phần. Lượt cuối sau bảo vệ phiên offline hoàn tất thành công trong 5 phút 29 giây, dùng `adb reverse`/`127.0.0.1:18081`.
 - Backend: `go test -race -count=1 ./...`, `go vet ./...`, `go build ./cmd/...` qua. `TEST_DATABASE_URL` trỏ đến PostgreSQL 16 Docker biệt lập, các test DB/migration không bị bỏ qua.
-- Docker E2E PowerShell qua với image mới: migration 1–6 và chạy lại idempotent, import, API nấu ăn/chat, auth và Sổ tay qua hai phiên, gửi lại sau bỏ lưu, restart/cleanup. Script Linux tương ứng đã được thêm ca Sổ tay và kiểm tra cú pháp shell.
-- OpenAPI hợp lệ; **9 auth + 6 notebook examples** hợp lệ và các fixture Android/backend khớp qua `scripts/validate_auth_contract.py --android ../ComNhaLaCanh`.
-- Lượt instrumentation đầu có 62/63 qua; ca backend thật không kết nối được qua `10.0.2.2`. Sau khi chuyển sang `adb reverse`/`127.0.0.1` và bổ sung ca vòng đời Activity, lượt cuối 64/64 đã qua. Máy ảo Pixel còn lại từ chối cài debug do versionCode cao hơn; không xóa dữ liệu máy đó.
-- Chưa truy vấn CI/CD hoặc deploy production. Phải deploy backend và migration 000006 trước khi phát hành Android; các lỗi phát hành và nghiệm thu auth/APK cũ trong TODO vẫn mở.
+- Docker E2E PowerShell qua với image mới: migration 1–6/idempotency, import, API nấu ăn/chat, auth, Sổ tay và metadata gốc cho offline; restart/cleanup. Smoke test Linux thêm kiểm tra metadata và đã kiểm tra cú pháp shell.
+- OpenAPI hợp lệ; **9 auth + 6 notebook + 70 offline cases** hợp lệ, fixture Android/backend khớp qua `scripts/validate_auth_contract.py --android ../ComNhaLaCanh`. Fixture offline gồm 9 món seed và 1 món số lẻ, mỗi món 7 mức khẩu phần.
+- Chưa stage/commit, truy vấn CI/CD hoặc deploy production cho đợt offline. Backend mới cần được phát hành để bản tải có basis chính xác; không có migration mới trong đợt này. Các lỗi phát hành/nghiệm thu auth/APK cũ trong TODO vẫn mở.
