@@ -27,6 +27,7 @@ data class SessionState(
 class SessionManager(
     private val repository: AuthRepository,
     private val store: SessionStore,
+    private val networkAvailable: () -> Boolean = { true },
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -133,6 +134,7 @@ class SessionManager(
     }
 
     private suspend fun validateProfile() {
+        if (!networkAvailable()) return // Keep the cached account available for local reading.
         val session = ensureAccess() ?: return
         when (val result = repository.me(session.accessToken)) {
             is AuthResult.Success -> {
@@ -163,12 +165,16 @@ class SessionManager(
         val saved = current ?: return null
         val now = nowMillis()
         if (OffsetDateTime.parse(saved.refreshExpiresAt).toInstant().toEpochMilli() <= now) { forget("Phiên đã hết hạn. Vui lòng đăng nhập lại."); return null }
+        // No rotation has been attempted: retaining this refresh token is safe.
+        // Never return an expired access token to a protected API caller.
+        if (!networkAvailable()) return saved.takeIf { it.accessExpiresAt > now }
         if (saved.refreshNotBeforeMillis > now) return saved.takeIf { it.accessExpiresAt > now }
         return if (saved.accessExpiresAt > now + 30_000) saved else rotate()
     }
 
     private suspend fun rotate(): StoredSession? {
         val saved = current ?: return null
+        if (!networkAvailable()) return null
         if (saved.refreshNotBeforeMillis > nowMillis()) return null
         // If the process dies after the server rotates but before saving, never replay the old refresh token.
         store.write(saved.pending())
