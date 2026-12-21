@@ -31,14 +31,22 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 | Tài khoản | Đăng ký/đăng nhập email, đăng nhập Google, khôi phục phiên và đăng xuất | Android + Go auth dùng chung session; vẫn có chế độ khách `Khám phá trước` |
 | Tủ lạnh | Tìm nguyên liệu từ API, thêm, sửa, xóa, chọn số người và thời gian nấu | Lưu trên thiết bị (`kitchen_v2` đã migration từ `kitchen_v1`), tìm kiếm qua `GET /v1/ingredients` |
 | Gợi ý và khám phá | Phân nhóm Nấu ngay / Cần kiểm tra / Cần bổ sung; tìm kiếm, lọc và phân trang | Kết nối `POST /v1/recommendations` và `GET /v1/recipes` (cursor pagination) |
-| Công thức và Sổ tay | Đổi khẩu phần theo backend, xem các bước và lưu món yêu thích | Kết nối `GET /v1/recipes/{id}`, danh sách lưu giữ trên thiết bị + cache ngoại tuyến |
+| Công thức và Sổ tay | Đổi khẩu phần, xem các bước, lưu món và khôi phục Sổ tay trên thiết bị khác | `GET /v1/recipes/{id}`; tài khoản đồng bộ qua `GET/POST /v1/me/favorites`, có outbox offline; khách lưu riêng trên thiết bị |
+| Sổ tay offline | Tự tải toàn bộ nội dung và ảnh được cung cấp khi lưu món; tìm trong bản tải, xem món và đổi khẩu phần khi mất mạng | Bản tải riêng cho khách/từng tài khoản, không bị dọn cùng cache xem gần đây; có trạng thái tải, thử lại và cập nhật bản tải |
 | Khẩu vị | Ưu tiên nhóm món yêu thích và lọc nguyên liệu cần tránh | Lưu trên thiết bị, gửi kèm trong `POST /v1/recommendations` và `POST /v1/chat` |
 | Dinh dưỡng | Xem năng lượng và macro cho một phần hoặc cả món theo 3 trạng thái | Tính từ `GET /v1/recipes/{id}` (`complete`, `partial`, `insufficient_data`) |
 | Bếp AI | Hỏi về nguyên liệu, định lượng và cách nấu theo ngữ cảnh món | Đã tích hợp `POST /v1/chat` (`ChatRepository` & `ChatViewModel`); xử lý thân thiện `HTTP 503` khi máy chủ AI tạm tắt |
+| Cập nhật ứng dụng | Kiểm tra bản mới, xem thay đổi, tải APK và mở trình cài đặt Android | Đã merge cập nhật qua GitHub Release (PR #11); còn nghiệm thu nâng cấp giữa hai bản release trên thiết bị |
 
-Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, backend sẽ trả về thiếu 200 g thịt ba chỉ cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để gọi lại định lượng và dinh dưỡng mới từ backend.
+**Tiến độ 21/12/2026:** đã triển khai đồng bộ Sổ tay ở Android/Go, bên cạnh khôi phục mật khẩu và cập nhật APK qua GitHub Release. Có hàng đợi bền, nhận diện thao tác gửi lại và xử lý xung đột từng món; không tự nhập Sổ tay khách. Backend cần migration **000006** trước khi phát hành Android mới; chưa deploy production trong lượt này. Xem [tiến độ, kiểm chứng và ưu tiên tiếp theo](PROGRESS.md) cùng [TODO triển khai](TODO.md).
 
-Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS. Backend auth cùng migration 000004 đã được deploy; người dùng đã xác nhận đăng ký/đăng nhập email và đăng nhập Google thành công trên Android. Tủ lạnh, khẩu vị, sổ tay và cache lưu riêng theo tài khoản/khách trên thiết bị, chưa đồng bộ đám mây.
+**Bổ sung offline:** món đã lưu tự tải nguyên liệu, hướng dẫn, mẹo, dinh dưỡng, ảnh bìa và ảnh bước nấu khi app đang mở. Chờ nhãn **Sẵn sàng dùng offline** để bảo đảm đã tải đủ. Có thể đổi khẩu phần và tìm theo tên món/nguyên liệu trong nội dung đã tải. Nút **Cập nhật bản tải offline** lấy nội dung mới khi có mạng và giữ bản cũ nếu cập nhật lỗi. Backend mới cung cấp `offlineScaling` để kết quả tính trên máy khớp online; server cũ vẫn dùng được với cảnh báo chênh lệch do làm tròn. Đợt offline không cần thêm migration DB; thay đổi hiện chưa commit/deploy.
+
+Với tài khoản đã đăng nhập, mở lại app khi không có mạng vẫn giữ quyền đọc Sổ tay đã tải nếu phiên chưa hết hạn hoàn toàn. Access token hết hạn không được gửi đến API; app chờ có mạng mới refresh. Đăng nhập mới và phiên hết hạn hoàn toàn vẫn cần mạng.
+
+Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, backend trả về thiếu 200 g thịt ba chỉ cùng các nguyên liệu chưa nhập. Lưu món, chờ tải đủ trong Sổ tay, rồi tắt mạng: mở lại món và đổi sang 2 người để xem định lượng/dinh dưỡng tính từ bản đã tải. Gợi ý món mới và Bếp AI vẫn cần máy chủ.
+
+Ứng dụng mặc định kết nối backend Go tại `https://api.hdatuan.dev/` qua HTTPS. Backend auth cùng migration 000004 đã được ghi nhận deploy ở đợt trước; người dùng đã xác nhận đăng ký/đăng nhập email và đăng nhập Google thành công trên Android. Bản mã nguồn hiện tại đồng bộ Sổ tay theo tài khoản khi app đang mở, tự thử lại sau lỗi và hỗ trợ **Đồng bộ ngay**. Tủ lạnh, khẩu vị và cache vẫn lưu trên thiết bị, tách riêng theo tài khoản/khách. API Sổ tay cần backend mới và migration 000006; nếu server chưa hỗ trợ, app giữ thay đổi local để gửi lại sau.
 
 ### Cấu hình đăng nhập Google
 
@@ -97,6 +105,8 @@ Phong cách **Warm Organic Minimalism** thể hiện qua nền kem, nâu đất,
 | `data/local` | `KitchenLocalCache` (cache file JSON ngoại tuyến) và `SeedFallbackCatalog` (metadata tên/đơn vị bootstrap) |
 | `data/mapper` | `UnitMapper`, `TasteMapper` và mapper DTO → Domain model |
 | `data/repository` | `KitchenRepository`, `IngredientRepository`, `RecipeRepository`, `RecommendationRepository`, `ChatRepository` |
+| `data/notebook` | API Sổ tay, snapshot/outbox bền theo tài khoản, UUID/revision, xử lý gửi lại và xung đột; một bộ đồng bộ dùng chung cho các Activity cùng tài khoản |
+| `data/offline` | Bản tải công thức/ảnh riêng, ghi file có phục hồi, tự tải lại theo bookmark, cập nhật an toàn và tính khẩu phần từ dữ liệu gốc |
 | `data/GuestKitchen.kt`, `LegacyKitchenMigrator.kt` | Lưu trữ khách trên máy (`kitchen_v2`) và migration an toàn từ `kitchen_v1` |
 | `domain/model` | Domain models độc lập với Android Resource ID và `AppError` |
 | `di/AppContainer.kt` | Manual DI cung cấp singleton repositories và HTTP client |
@@ -136,3 +146,13 @@ Chạy kiểm thử giao diện khi có thiết bị hoặc máy ảo kết nố
 ```
 
 Trên macOS hoặc Linux, dùng `./gradlew` thay cho `.\gradlew.bat`.
+
+Kiểm thử Android với API Sổ tay thật: chuẩn bị backend local trên cổng 18081, dùng **DB thử nghiệm riêng** đã chạy migration/seed. Chọn máy ảo thử nghiệm, thiết lập `adb -s <serial> reverse tcp:18081 tcp:18081` và biến `ANDROID_SERIAL=<serial>`, rồi chạy:
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.notebookTestBaseUrl=http://127.0.0.1:18081/"
+```
+
+`NotebookBackendIntegrationTest` dùng hai vùng lưu thiết bị độc lập và hai tài khoản thử nghiệm để kiểm tra đồng bộ, offline/recreation, mất response sau commit và tách dữ liệu khách. Khi không truyền URL test, riêng ca phụ thuộc backend này được bỏ qua; lượt nghiệm thu phải truyền URL để chạy cả ca này. Unit test HTTP dùng fixture `notebook-v1.json` giống backend.
+
+`NotebookOfflineBackendTest` cũng cần URL trên, kiểm tra tải từ Go thật rồi tạo lại storage và đổi khẩu phần bằng client không truy cập được server. `NotebookOfflineScreenTest` dùng HTTP server thử nghiệm trên máy ảo, tải/giải mã ảnh thật, tắt server rồi tìm món và đổi khẩu phần. `offline-recipes-v1.json` dùng chung với backend đối chiếu 70 trường hợp khẩu phần, gồm lượng lẻ và dữ liệu dinh dưỡng thiếu. Bản tải chỉ được tính hoàn thành khi nội dung hợp lệ và mọi ảnh được cung cấp đều tải/giải mã được; ảnh quá 10 MiB hoặc hỏng giữ trạng thái chưa hoàn tất.

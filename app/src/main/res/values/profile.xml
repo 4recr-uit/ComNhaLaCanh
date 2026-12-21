@@ -5,7 +5,7 @@
     <string name="profile_guest_title">Người bạn của bếp</string>
     <string name="profile_guest_badge">Chế độ khách</string>
     <string name="profile_sign_in">Đăng nhập / Đăng ký</string>
-    <string name="profile_account_note">Đăng nhập bằng Google để sử dụng tài khoản của bạn. Bạn vẫn có thể khám phá và lưu món ở chế độ khách.</string>
+    <string name="profile_account_note">Đăng nhập bằng email hoặc Google để đồng bộ Sổ tay theo tài khoản. Bạn vẫn có thể khám phá và lưu món riêng ở chế độ khách.</string>
     <string name="profile_notebook_title">Sổ tay của tôi</string>
     <string name="profile_notebook_empty">Chưa lưu món nào. Ghé bếp tìm món bạn thích.</string>
     <plurals name="profile_saved_count">

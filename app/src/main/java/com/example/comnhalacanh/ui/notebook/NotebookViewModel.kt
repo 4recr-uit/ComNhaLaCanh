@@ -51,7 +51,7 @@ class NotebookViewModel(
                 .map { it.savedIds }
                 .distinctUntilChanged()
 
-            combine(savedIdsFlow, queryFlow.debounce { if (it.isBlank()) 0L else 300L }, retrySignal) { ids, query, _ -> ids to query }
+            combine(savedIdsFlow, queryFlow.debounce { if (it.isBlank()) 0L else 300L }, retrySignal, recipeRepository.offlineRevision) { ids, query, _, _ -> ids to query }
                 .collectLatest { (ids, query) ->
                     if (ids.isEmpty()) {
                         _uiState.update {
@@ -119,6 +119,7 @@ class NotebookViewModel(
 
     private suspend fun searchSavedRecipes(recipes: List<RecipeSummary>, query: String): CachedData<List<RecipeSummary>> {
         if (query.isBlank()) return CachedData(recipes)
+        recipeRepository.searchSavedRecipesLocally(recipes.map { it.id }, query)?.let { return it }
         val matches = mutableSetOf<String>()
         var fromCache = false
         // The backend searches full ingredient names; summaries cannot do that locally.

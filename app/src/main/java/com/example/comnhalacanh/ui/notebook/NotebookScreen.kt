@@ -27,6 +27,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.data.notebook.NotebookSyncPhase
+import com.example.comnhalacanh.data.notebook.NotebookSyncStatus
+import com.example.comnhalacanh.data.offline.OfflineRecipeStatus
+import com.example.comnhalacanh.data.offline.OfflineRecipePhase
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.CacheNoticeBanner
@@ -46,6 +50,12 @@ fun NotebookScreen(
     onRemoveMissingId: (String) -> Unit,
     onOpen: (RecipeSummary) -> Unit,
     onExplore: () -> Unit,
+    syncStatus: NotebookSyncStatus? = null,
+    pendingCount: Int = 0,
+    onSync: () -> Unit = {},
+    offlineStatus: Map<String, OfflineRecipeStatus>? = null,
+    onRetryOffline: () -> Unit = {},
+    onRefreshOffline: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val query = uiState.query
@@ -80,6 +90,27 @@ fun NotebookScreen(
                         modifier = Modifier.weight(1f).testTag("notebook_count").semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+            }
+        }
+        if (offlineStatus != null && savedIds.isNotEmpty()) {
+            item("offline") {
+                val ready = savedIds.count { offlineStatus[it]?.phase == OfflineRecipePhase.Ready }
+                val downloading = offlineStatus.values.any { it.phase == OfflineRecipePhase.Downloading }
+                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large, modifier = Modifier.testTag("notebook_offline")) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.notebook_offline_count, ready, savedIds.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("notebook_offline_count"))
+                        Text(stringResource(if (ready == savedIds.size) R.string.notebook_offline_ready_note else R.string.notebook_offline_pending_note), style = MaterialTheme.typography.bodySmall)
+                        if (downloading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        TextButton(onClick = if (ready == savedIds.size) onRefreshOffline else onRetryOffline, enabled = !downloading, modifier = Modifier.testTag("notebook_offline_retry")) {
+                            Text(stringResource(if (ready == savedIds.size) R.string.notebook_offline_refresh else R.string.notebook_offline_retry))
+                        }
+                    }
+                }
+            }
+        }
+        if (syncStatus != null) {
+            item("sync") {
+                NotebookSyncPanel(syncStatus, pendingCount, onSync)
             }
         }
         if (savedIds.isNotEmpty() || query.isNotEmpty()) {
@@ -147,12 +178,24 @@ fun NotebookScreen(
                 )
             }
             items(results, key = { it.id }) { recipe ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 RecipeRow(
                     recipe = recipe,
                     saved = true,
                     onSave = { focus.clearFocus(); onRemove(recipe) },
                     onOpen = { focus.clearFocus(); onOpen(recipe) },
                 )
+                    if (offlineStatus != null) {
+                        val status = offlineStatus[recipe.id]
+                        val label = when (status?.phase) {
+                            OfflineRecipePhase.Ready -> status.message ?: stringResource(R.string.notebook_offline_ready)
+                            OfflineRecipePhase.Downloading -> stringResource(R.string.notebook_offline_downloading)
+                            OfflineRecipePhase.Error -> status.message ?: stringResource(R.string.notebook_offline_pending)
+                            else -> stringResource(R.string.notebook_offline_pending)
+                        }
+                        Text(label, style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.testTag("offline_${recipe.id}"))
+                    }
+                }
             }
             if (uiState.missingIds.isNotEmpty()) {
                 item("missing_recipes") {
@@ -177,7 +220,29 @@ fun NotebookScreen(
             }
         }
         item("notice") {
-            Text(stringResource(R.string.notebook_local_note), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(stringResource(if (syncStatus == null) R.string.notebook_local_note else R.string.notebook_sync_note), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun NotebookSyncPanel(status: NotebookSyncStatus, pendingCount: Int, onSync: () -> Unit) {
+    Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large, modifier = Modifier.testTag("notebook_sync")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val label = when {
+                status.phase == NotebookSyncPhase.Syncing -> stringResource(R.string.notebook_sync_busy)
+                status.phase == NotebookSyncPhase.Error -> status.message ?: stringResource(R.string.notebook_sync_error)
+                pendingCount > 0 -> stringResource(R.string.notebook_sync_pending, pendingCount)
+                status.phase == NotebookSyncPhase.Synced -> stringResource(R.string.notebook_sync_done)
+                else -> stringResource(R.string.notebook_sync_waiting)
+            }
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("notebook_sync_status").semantics { liveRegion = LiveRegionMode.Polite })
+            if (pendingCount > 0 && status.phase == NotebookSyncPhase.Error) {
+                Text(stringResource(R.string.notebook_sync_pending, pendingCount), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onSync, enabled = status.phase != NotebookSyncPhase.Syncing, modifier = Modifier.testTag("notebook_sync_retry")) {
+                Text(stringResource(if (status.phase == NotebookSyncPhase.Error) R.string.notebook_sync_retry else R.string.notebook_sync_action))
+            }
         }
     }
 }

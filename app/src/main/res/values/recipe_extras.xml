@@ -6,6 +6,7 @@
     <string name="detail_increase_servings">Tăng số khẩu phần</string>
     <string name="detail_quantity_note">Định lượng thay đổi theo số người ăn.</string>
     <string name="detail_default_servings">Công thức gốc cho %1$d khẩu phần · Định lượng thay đổi theo số người ăn.</string>
+    <string name="detail_displayed_servings">Định lượng đang hiển thị cho %1$d khẩu phần</string>
     <string name="pantry_ready">Nấu ngay · đủ nguyên liệu cho %1$d người</string>
     <string name="pantry_missing_title">Cần bổ sung nguyên liệu</string>
     <string name="pantry_check_title">Cần kiểm tra nguyên liệu</string>

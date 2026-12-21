@@ -8,6 +8,48 @@ import org.junit.Test
 import java.time.Instant
 
 class SessionManagerTest {
+    @Test fun expiredAccessRestoresOfflineAccountWithoutRotatingThenRefreshesOnceWhenOnline() = runTest {
+        val repo = FakeRepository()
+        val store = MemoryStore(stored(expired = true))
+        var online = false
+        val manager = SessionManager(repo, store, networkAvailable = { online }, nowMillis = { now })
+        manager.restore()
+        assertEquals(user, manager.state.value.user)
+        assertFalse(manager.state.value.restoring)
+        assertNull(manager.accessTokenFor(user.id))
+        manager.refreshProfile()
+        assertEquals(0, repo.meCount)
+        assertEquals(0, repo.refreshCount)
+        assertEquals("old-refresh", store.value?.refreshToken)
+        assertFalse(store.value!!.refreshPending)
+        online = true
+        assertEquals("new-access", manager.accessTokenFor(user.id))
+        assertEquals(1, repo.refreshCount)
+        assertEquals("new-refresh", store.value?.refreshToken)
+    }
+
+    @Test fun offlineModeDoesNotRestorePendingRotationOrAbsolutelyExpiredSession() = runTest {
+        for (saved in listOf(stored(pending = true), StoredSession(user, "a", now - 1, "r", "2020-01-01T00:00:00Z"))) {
+            val repo = FakeRepository()
+            val store = MemoryStore(saved)
+            val manager = SessionManager(repo, store, networkAvailable = { false }, nowMillis = { now })
+            manager.restore()
+            assertNull(manager.state.value.user)
+            assertNull(store.value)
+            assertEquals(0, repo.refreshCount)
+        }
+    }
+    @Test fun notebookCannotObtainAnotherAccountsTokenOrTokenAfterLogout() = runTest {
+        val repo = FakeRepository()
+        val store = MemoryStore(stored())
+        val manager = manager(repo, store)
+        manager.restore()
+        assertEquals("old-access", manager.accessTokenFor(user.id))
+        assertNull(manager.accessTokenFor("another-user"))
+        assertEquals(0, repo.refreshCount)
+        manager.logout()
+        assertNull(manager.accessTokenFor(user.id))
+    }
     private val now = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
     private val user = AuthUser("c6a960bd-3c6e-4a93-9001-b9c056d57829", "An", "an@gmail.com", true)
     private fun tokens(access: String = "a", refresh: String = "r") = SessionTokens(access, 900, refresh, Instant.ofEpochMilli(now + 86400_000).toString())

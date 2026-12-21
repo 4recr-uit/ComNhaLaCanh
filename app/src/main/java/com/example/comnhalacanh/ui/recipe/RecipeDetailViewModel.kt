@@ -8,6 +8,7 @@ import com.example.comnhalacanh.data.repository.RecipeRepository
 import com.example.comnhalacanh.data.repository.RecommendationRepository
 import com.example.comnhalacanh.domain.model.AppError
 import com.example.comnhalacanh.domain.model.AppException
+import com.example.comnhalacanh.domain.model.AppErrorKind
 import com.example.comnhalacanh.domain.model.RecipeDetail
 import com.example.comnhalacanh.domain.model.RecipeRecommendationMatch
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,7 @@ data class RecipeDetailUiState(
     val isRefreshingServings: Boolean = false,
     val isFromCache: Boolean = false,
     val error: AppError? = null,
+    val offlineWarning: String? = null,
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -76,11 +78,9 @@ class RecipeDetailViewModel(
                     try {
                         val response = recipeRepository.getRecipeDetail(recipeId, requestedServings)
                         val detail = response.data
+                        if (requestedServings != servingsFlow.value) return@collectLatest
                         if (requestedServings != null && detail.selectedServings != requestedServings) {
-                            return@collectLatest
-                        }
-                        if (servingsFlow.value == null) {
-                            servingsFlow.value = detail.selectedServings
+                            throw AppException(AppError(AppErrorKind.MalformedResponse, userMessage = "Định lượng chưa đúng khẩu phần. Hãy thử lại."))
                         }
                         _uiState.update {
                             it.copy(
@@ -90,9 +90,12 @@ class RecipeDetailViewModel(
                                 isLoading = false,
                                 isRefreshingServings = false,
                                 isFromCache = response.isFromCache,
+                                offlineWarning = response.warningMessage,
                                 error = null,
                             )
                         }
+                        // The cached recipe is already visible. Preserve online pantry
+                        // matching in the background; network failure never blocks reading.
                         refreshPantryMatch(detail.selectedServings)
                     } catch (ce: CancellationException) {
                         throw ce
@@ -102,6 +105,7 @@ class RecipeDetailViewModel(
                                 isLoading = false,
                                 isRefreshingServings = false,
                                 error = e.error,
+                                selectedServings = it.detail?.selectedServings ?: requestedServings,
                             )
                         }
                     }
@@ -111,7 +115,7 @@ class RecipeDetailViewModel(
 
     fun selectServings(servings: Int) {
         val coerced = servings.coerceIn(1, 50)
-        if (servingsFlow.value == coerced) return
+        if (servingsFlow.value == coerced || (servingsFlow.value == null && _uiState.value.detail?.selectedServings == coerced)) return
         _uiState.update { it.copy(selectedServings = coerced, pantryMatch = null) }
         servingsFlow.value = coerced
     }

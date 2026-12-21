@@ -64,7 +64,8 @@ fun RecipeDetailScreen(
     onAskAi: (servings: Int, recipeTitle: String) -> Unit = { _, _ -> },
 ) {
     val detail = uiState.detail
-    val servings = uiState.selectedServings ?: detail?.selectedServings ?: 2
+    val servings = detail?.selectedServings ?: uiState.selectedServings ?: 2
+    val targetServings = uiState.selectedServings ?: servings
     var showTotalNutrition by rememberSaveable(uiState.recipeId) { mutableStateOf(false) }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -153,7 +154,12 @@ fun RecipeDetailScreen(
                     detail != null -> {
                         item("hero") { RecipeArtwork(detail) }
                         if (uiState.isFromCache) {
-                            item("cache_banner") { CacheNoticeBanner() }
+                            item("cache_banner") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CacheNoticeBanner()
+                                    uiState.offlineWarning?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("detail_offline_warning")) }
+                                }
+                            }
                         }
                         item("introduction") {
                             val catRes = categoryLabelRes(detail.category)
@@ -207,19 +213,19 @@ fun RecipeDetailScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(stringResource(R.string.detail_servings_label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     OutlinedButton(
-                                        onClick = { onServingsChange((servings - 1).coerceAtLeast(1)) },
-                                        enabled = servings > 1,
+                                        onClick = { onServingsChange((targetServings - 1).coerceAtLeast(1)) },
+                                        enabled = targetServings > 1,
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("detail_servings_decrease").semantics { contentDescription = decreaseDescription },
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     ) { Text("−", style = MaterialTheme.typography.titleMedium) }
                                     Text(
-                                        "$servings",
+                                        "$targetServings",
                                         style = MaterialTheme.typography.titleSmall,
                                         modifier = Modifier.testTag("detail_servings_value").semantics { stateDescription = servingDescription },
                                     )
                                     OutlinedButton(
-                                        onClick = { onServingsChange((servings + 1).coerceAtMost(12)) },
-                                        enabled = servings < 12,
+                                        onClick = { onServingsChange((targetServings + 1).coerceAtMost(12)) },
+                                        enabled = targetServings < 12,
                                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("detail_servings_increase").semantics { contentDescription = increaseDescription },
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     ) { Text("+", style = MaterialTheme.typography.titleMedium) }
@@ -228,6 +234,10 @@ fun RecipeDetailScreen(
                                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = BrandTerracotta)
                                 }
                                 Text(stringResource(R.string.detail_default_servings, detail.defaultServings), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text(stringResource(R.string.detail_displayed_servings, servings), style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("detail_displayed_servings"))
+                                if (uiState.error != null) {
+                                    InlineErrorCard(uiState.error.userMessage, onRetry = onRetry, retryTag = "detail_retry")
+                                }
                                 Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
                                     Column(Modifier.padding(horizontal = 16.dp)) {
                                         detail.ingredients.forEachIndexed { index, ing ->
@@ -263,6 +273,11 @@ fun RecipeDetailScreen(
                                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(stringResource(R.string.detail_step_number, stepNum), color = BrandTerracotta, style = MaterialTheme.typography.labelLarge)
                                             Text(step.instruction, style = MaterialTheme.typography.bodyLarge)
+                                            step.imageUrl?.let { url ->
+                                                RecipeImageBox(recipeId = detail.id, category = detail.category, imageUrl = url,
+                                                    contentDescription = stringResource(R.string.detail_step_number, stepNum),
+                                                    modifier = Modifier.fillMaxWidth().height(180.dp).testTag("step_image_${step.id}"))
+                                            }
                                         }
                                     }
                                 }
