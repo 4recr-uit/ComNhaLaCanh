@@ -118,8 +118,8 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
           EXPECTED_CERT_SHA256='62dd56411a1022616c02c5e9b5977447d84eaa87163769b4484db50d58e28a71'
-          ACTUAL_CERT_SHA256=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
+          ACTUAL_CERT_SHA256=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH" 2>&1 \
+            | awk -F': ' '/Signer: certificate SHA-256 digest:/ { print tolower($NF); exit }' \
             | tr -d '[:space:]:' \
             | tr '[:upper:]' '[:lower:]')
 
