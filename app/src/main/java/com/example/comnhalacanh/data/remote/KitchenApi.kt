@@ -10,6 +10,7 @@ import com.example.comnhalacanh.data.remote.dto.RecommendationRequestDto
 import com.example.comnhalacanh.data.remote.dto.RecommendationResponseDto
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -54,5 +55,6 @@ interface ChatApi {
     @POST("v1/chat")
     suspend fun sendChat(
         @Body request: ChatRequestDto,
+        @Header("Authorization") authorization: String,
     ): ChatResponseDto
 }

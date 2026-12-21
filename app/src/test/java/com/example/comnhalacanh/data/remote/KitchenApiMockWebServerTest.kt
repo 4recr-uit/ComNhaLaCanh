@@ -133,7 +133,7 @@ class KitchenApiMockWebServerTest {
 
     @Test
     fun chatSuccessAnd503OfflineThenRetrySuccess() = runBlocking {
-        val chatRepo = DefaultChatRepository(client.chatApi)
+        val chatRepo = DefaultChatRepository(client.chatApi, accessToken = { "test-chat-access" })
 
         // 1) AI offline -> HTTP 503
         server.enqueue(
