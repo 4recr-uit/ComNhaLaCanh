@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.comnhalacanh.BuildConfig
 import com.example.comnhalacanh.di.DefaultAppContainer
 import com.example.comnhalacanh.ui.auth.AuthViewModel
 import androidx.compose.runtime.getValue
@@ -29,6 +30,8 @@ import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.ui.auth.AuthRoute
 import com.example.comnhalacanh.ui.auth.PasswordRecoveryScreen
 import com.example.comnhalacanh.ui.home.MainScreen
+import com.example.comnhalacanh.ui.update.AppUpdateDialog
+import com.example.comnhalacanh.ui.update.AppUpdateViewModel
 
 @Composable
 fun AppRoot(
@@ -36,13 +39,16 @@ fun AppRoot(
     container: AppContainer? = null,
     resetToken: String? = null,
     clearResetToken: () -> Unit = {},
+    autoCheckUpdates: Boolean = !BuildConfig.DEBUG,
 ) {
     val context = LocalContext.current
     val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext))
+    val updater: AppUpdateViewModel = viewModel(factory = AppUpdateViewModel.Factory(context.applicationContext))
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, auth) {
+    DisposableEffect(lifecycle, auth, updater) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) auth.setForeground(true)
+            if (event == Lifecycle.Event.ON_RESUME) updater.onHostResume()
             if (event == Lifecycle.Event.ON_STOP) auth.setForeground(false)
         }
         lifecycle.addObserver(observer)
@@ -50,6 +56,7 @@ fun AppRoot(
         onDispose { lifecycle.removeObserver(observer); auth.setForeground(false) }
     }
     val session by auth.state.collectAsStateWithLifecycle()
+    val updateState by updater.state.collectAsStateWithLifecycle()
     var showRecovery by remember { mutableStateOf(false) }
     var showAuth by rememberSaveable { mutableStateOf(true) }
     var explored by rememberSaveable { mutableStateOf(false) }
@@ -82,6 +89,18 @@ fun AppRoot(
         if (userId == null) container ?: DefaultAppContainer(context, preferences)
         else DefaultAppContainer(context = context, accountId = userId)
     }
+    LaunchedEffect(autoCheckUpdates) {
+        if (autoCheckUpdates) updater.checkOnStartup()
+    }
+    if (updateState.showDialog && updateState.availableRelease != null) {
+        AppUpdateDialog(
+            state = updateState,
+            onConfirmUpdate = updater::startUpdate,
+            onDismiss = updater::dismissDialog,
+            onCancelDownload = updater::cancelDownload,
+            onOpenPermissionSettings = updater::openInstallPermissionSettings,
+        )
+    }
     // Dispose ViewModels and screen state on an account switch.
     key(userId ?: "guest") {
         val owner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
@@ -101,8 +120,18 @@ fun AppRoot(
         } else {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 screens.SaveableStateProvider("main") {
-                    MainScreen(container = resolvedContainer, onSignIn = { showAuth = true },
-                        user = session.user, onLogout = auth::logout, sessionMessage = session.message)
+                    MainScreen(
+                        container = resolvedContainer,
+                        onSignIn = { showAuth = true },
+                        user = session.user,
+                        onLogout = auth::logout,
+                        sessionMessage = session.message,
+                        updateState = updateState,
+                        onCheckUpdate = updater::checkManually,
+                        onStartUpdate = updater::startUpdate,
+                        onCancelUpdate = updater::cancelDownload,
+                        onOpenInstallPermission = updater::openInstallPermissionSettings,
+                    )
                 }
             }
         }
