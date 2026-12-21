@@ -106,6 +106,40 @@ class KitchenApiMockWebServerTest {
     }
 
     @Test
+    fun recipeDetailParsesInputTotalsNutritionFields() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"id":"rec-de1c200aed4d","title":"Bơ hạnh nhân","category":"sauce","defaultServings":4,"selectedServings":2,"ingredients":[],"steps":[],"tips":[],"nutrition":{"status":"complete","servings":2,"perServing":{"kcal":884.5,"proteinG":31.7,"carbsG":36.7,"fatG":74.9},"total":{"kcal":1768.9,"proteinG":63.5,"carbsG":73.3,"fatG":149.8},"assumptions":["note"],"verificationStatus":"unverified","isUnverifiedCandidate":true,"displayLabel":"Ước tính – chưa xác minh","calculatedLineCount":3,"totalLineCount":3,"calculatedMainCount":1,"totalMainCount":1,"missingMainCount":0,"includedOptionalItems":["Muối","Mật ong"],"seasoningOrOptionalOnly":false,"scopeLabel":"Ước tính từ nguyên liệu trước khi nấu"}}""",
+            ),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"id":"rec-seasoning-only","title":"Món chỉ có gia vị","category":"sauce","defaultServings":2,"selectedServings":2,"ingredients":[],"steps":[],"tips":[],"nutrition":{"status":"partial","servings":2,"perServing":{"kcal":60.0,"proteinG":0.0,"carbsG":0.0,"fatG":6.8},"total":{"kcal":120.0,"proteinG":0.0,"carbsG":0.0,"fatG":13.6},"uncalculatedItems":["Thịt bò (thiếu định lượng hoặc đơn vị)"],"assumptions":["note"],"verificationStatus":"unverified","isUnverifiedCandidate":true,"displayLabel":"Ước tính – chưa xác minh","calculatedLineCount":1,"totalLineCount":2,"calculatedMainCount":0,"totalMainCount":1,"missingMainCount":1,"seasoningOrOptionalOnly":true,"scopeLabel":"Tổng các nguyên liệu đã tính"}}""",
+            ),
+        )
+
+        val repo = DefaultRecipeRepository(client.kitchenApi, cache)
+        val almond = repo.getRecipeDetail("rec-de1c200aed4d", servings = 2).data.nutrition
+        assertEquals(NutritionStatus.Complete, almond.status)
+        assertTrue(almond.isUnverifiedCandidate)
+        assertEquals("unverified", almond.verificationStatus)
+        assertEquals(3, almond.calculatedLineCount)
+        assertEquals(3, almond.totalLineCount)
+        assertEquals(1, almond.calculatedMainCount)
+        assertEquals(1, almond.totalMainCount)
+        assertEquals(0, almond.missingMainCount)
+        assertEquals(listOf("Muối", "Mật ong"), almond.includedOptionalItems)
+        assertFalse(almond.seasoningOrOptionalOnly)
+        assertEquals("Ước tính từ nguyên liệu trước khi nấu", almond.scopeLabel)
+
+        val seasoning = repo.getRecipeDetail("rec-seasoning-only", servings = 2).data.nutrition
+        assertEquals(NutritionStatus.Partial, seasoning.status)
+        assertEquals(1, seasoning.missingMainCount)
+        assertTrue(seasoning.seasoningOrOptionalOnly)
+        assertEquals("Tổng các nguyên liệu đã tính", seasoning.scopeLabel)
+    }
+
+    @Test
     fun recommendationsSendsStrictJsonAndMapsMissingPorkShortage() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(

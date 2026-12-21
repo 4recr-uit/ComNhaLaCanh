@@ -121,6 +121,17 @@ fun NutritionEstimateDto.toDomain(): NutritionEstimate = NutritionEstimate(
     assumptions = assumptions,
     sources = sources.map(NutritionSourceDto::toDomain),
     message = message,
+    verificationStatus = verificationStatus,
+    isUnverifiedCandidate = isUnverifiedCandidate,
+    displayLabel = displayLabel,
+    calculatedLineCount = calculatedLineCount,
+    totalLineCount = totalLineCount,
+    calculatedMainCount = calculatedMainCount,
+    totalMainCount = totalMainCount,
+    missingMainCount = missingMainCount,
+    includedOptionalItems = includedOptionalItems,
+    seasoningOrOptionalOnly = seasoningOrOptionalOnly,
+    scopeLabel = scopeLabel,
 )
 
 fun RecipeDetailDto.toDomain(): RecipeDetail = RecipeDetail(

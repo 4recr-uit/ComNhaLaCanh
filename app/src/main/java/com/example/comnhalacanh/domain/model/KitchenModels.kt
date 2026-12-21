@@ -98,6 +98,17 @@ data class NutritionEstimate(
     val assumptions: List<String> = emptyList(),
     val sources: List<NutritionSource> = emptyList(),
     val message: String = "",
+    val verificationStatus: String = "",
+    val isUnverifiedCandidate: Boolean = false,
+    val displayLabel: String = "",
+    val calculatedLineCount: Int = 0,
+    val totalLineCount: Int = 0,
+    val calculatedMainCount: Int = 0,
+    val totalMainCount: Int = 0,
+    val missingMainCount: Int = 0,
+    val includedOptionalItems: List<String> = emptyList(),
+    val seasoningOrOptionalOnly: Boolean = false,
+    val scopeLabel: String = "",
 )
 
 @Immutable
