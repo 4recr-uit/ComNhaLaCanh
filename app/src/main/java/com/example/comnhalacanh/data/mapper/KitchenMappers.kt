@@ -68,6 +68,7 @@ fun RecipeSummaryDto.toDomain(): RecipeSummary = RecipeSummary(
     imageUrl = imageUrl?.takeIf { it.isNotBlank() },
     tags = tags,
     source = source,
+    sourceCategory = sourceCategory,
 )
 
 fun RecipePageDto.toDomain(): RecipePage = RecipePage(
@@ -143,6 +144,7 @@ fun RecipeDetailDto.toDomain(): RecipeDetail = RecipeDetail(
     steps = steps.map(CookingStepDto::toDomain).sortedBy { it.order },
     tips = tips,
     nutrition = nutrition.toDomain(),
+    sourceCategory = sourceCategory,
 )
 
 fun MissingItemDto.toDomain(): MissingIngredient = MissingIngredient(
