@@ -35,7 +35,7 @@ class HomeScreenTest {
         compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
         compose.onNodeWithTag("tab_Discover").performClick()
         compose.onNodeWithTag("recipe_search").performTextInput("dau hu")
-        compose.onNodeWithText("Đậu hũ sốt cà chua").assertExists()
+        compose.awaitAssertion { compose.onNodeWithText("Đậu hũ sốt cà chua").assertExists() }
         compose.awaitAssertion { compose.onNodeWithText("Thịt kho trứng").assertDoesNotExist() }
     }
 

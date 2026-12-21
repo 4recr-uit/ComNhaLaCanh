@@ -72,6 +72,30 @@ class AuthContractTest {
         }
     }
 
+    @Test fun loginAcceptsRefreshExpiryWithNonUtcOffset() = runBlocking {
+        val fixture = fixtures("auth-v1.json").first { it["operation"] == "login" }
+        @Suppress("UNCHECKED_CAST")
+        val response = (fixture["response"] as Map<String, Any?>).toMutableMap()
+        response["refreshExpiresAt"] = "2027-01-20T10:15:59.341443+07:00"
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(mapAdapter.toJson(response)))
+        @Suppress("UNCHECKED_CAST")
+        val input = fixture["request"] as Map<String, String>
+        assertTrue(repository.login(input.getValue("email"), input.getValue("password")) is AuthResult.Success)
+    }
+    @Test fun passwordRecoveryCallsExpectedEndpoints() = runBlocking {
+        val remote = repository as RemoteAuthRepository
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(remote.forgotPassword(" an@example.com ") is AuthResult.Success)
+        val forgot = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        assertEquals("/v1/auth/forgot-password", forgot.path)
+        assertEquals(mapOf("email" to "an@example.com"), mapAdapter.fromJson(forgot.body.readUtf8()))
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(remote.resetPassword(accessToken, "a sufficiently long password") is AuthResult.Success)
+        val reset = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS))
+        assertEquals("/v1/auth/reset-password", reset.path)
+        assertEquals(mapOf("token" to accessToken, "password" to "a sufficiently long password"), mapAdapter.fromJson(reset.body.readUtf8()))
+        assertTrue(remote.resetPassword("bad", "short") is AuthResult.Failure)
+    }
     @Test fun validationPolicyMatchesSharedUnicodeAndEmailCases() {
         for (case in fixtures("auth-policy.json")) {
             val name = case["displayName"] as String

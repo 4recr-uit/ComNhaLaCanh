@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.time.Instant
+import java.time.OffsetDateTime
 
 enum class SessionOperation { Google, Register, Login, Logout }
 
@@ -39,7 +39,7 @@ class SessionManager(
         try {
             current = store.read()
             val saved = current
-            if (saved != null && (saved.refreshPending || Instant.parse(saved.refreshExpiresAt).toEpochMilli() <= nowMillis())) {
+            if (saved != null && (saved.refreshPending || OffsetDateTime.parse(saved.refreshExpiresAt).toInstant().toEpochMilli() <= nowMillis())) {
                 forget("Phiên đã hết hạn. Vui lòng đăng nhập lại.")
             } else if (saved != null) {
                 mutableState.value = SessionState(user = saved.user)
@@ -156,7 +156,7 @@ class SessionManager(
     private suspend fun ensureAccess(): StoredSession? {
         val saved = current ?: return null
         val now = nowMillis()
-        if (Instant.parse(saved.refreshExpiresAt).toEpochMilli() <= now) { forget("Phiên đã hết hạn. Vui lòng đăng nhập lại."); return null }
+        if (OffsetDateTime.parse(saved.refreshExpiresAt).toInstant().toEpochMilli() <= now) { forget("Phiên đã hết hạn. Vui lòng đăng nhập lại."); return null }
         if (saved.refreshNotBeforeMillis > now) return saved.takeIf { it.accessExpiresAt > now }
         return if (saved.accessExpiresAt > now + 30_000) saved else rotate()
     }

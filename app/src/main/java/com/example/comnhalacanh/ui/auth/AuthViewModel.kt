@@ -67,6 +67,10 @@ class AuthViewModel(private val manager: SessionManager, context: Context) : Vie
 
     fun clearMessage() = manager.clearMessage()
 
+    fun recheckSession() {
+        viewModelScope.launch { manager.refreshProfile() }
+    }
+
     fun logout() {
         if (state.value.busy) return
         viewModelScope.launch {

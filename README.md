@@ -38,7 +38,7 @@ Lấy cảm hứng từ ẩm thực gia đình Việt Nam, ứng dụng kết h�
 
 Để thử, chọn **Khám phá trước → Thêm nguyên liệu**. Thêm 300 g thịt ba chỉ, chọn 4 người và nhấn **Xem món gợi ý**. Ở món thịt kho trứng, backend sẽ trả về thiếu 200 g thịt ba chỉ cùng các nguyên liệu chưa nhập. Đổi xuống 2 người trong Chi tiết để gọi lại định lượng và dinh dưỡng mới từ backend.
 
-Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS. Đăng nhập Google và luồng email/password đã được triển khai trong mã nguồn. Server cần deploy backend mới và chạy migration 000004 để bật đăng ký/đăng nhập email. Tủ lạnh, khẩu vị, sổ tay và cache lưu riêng theo tài khoản/khách trên thiết bị, chưa đồng bộ đám mây.
+Ứng dụng kết nối tới backend Go tại `https://api.hdatuan.dev/` qua HTTPS. Backend auth cùng migration 000004 đã được deploy; người dùng đã xác nhận đăng ký/đăng nhập email và đăng nhập Google thành công trên Android. Tủ lạnh, khẩu vị, sổ tay và cache lưu riêng theo tài khoản/khách trên thiết bị, chưa đồng bộ đám mây.
 
 ### Cấu hình đăng nhập Google
 
@@ -65,7 +65,7 @@ Màn hình auth có form đăng ký (họ tên, email, mật khẩu, nhập lạ
 cùng lựa chọn Google và `Khám phá trước`. Mật khẩu ở state trong bộ nhớ của form để người
 dùng thử lại sau lỗi; không được lưu vào Bundle. SessionManager lưu session do backend cấp
 bằng Keystore.
-Email/password không gửi thư xác nhận; màn hình không có luồng quên mật khẩu.
+Đăng ký email tạo tài khoản ngay. Từ màn hình đăng nhập, chọn **Quên mật khẩu?** để nhận liên kết dùng một lần có hạn 30 phút. Đặt mật khẩu mới thành công sẽ thu hồi các phiên cũ của tài khoản. Trên Android, `https://hdatuan.dev/.well-known/assetlinks.json` cần khai báo package `com.example.comnhalacanh`, relation `delegate_permission/common.handle_all_urls` và SHA-256 của chứng thư ký APK đang cài để hệ thống tự mở liên kết bằng ứng dụng.
 
 Không tự chuyển dữ liệu khách vào tài khoản; đổi tài khoản xóa ViewModels và dùng
 preferences/cache riêng. Logout offline vẫn xóa phiên local và thông báo server

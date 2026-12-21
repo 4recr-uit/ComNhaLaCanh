@@ -7,6 +7,8 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 
 interface AuthApi {
+    @POST("v1/auth/forgot-password") suspend fun forgotPassword(@Body request: ForgotPasswordRequest): Response<Unit>
+    @POST("v1/auth/reset-password") suspend fun resetPassword(@Body request: ResetPasswordRequest): Response<Unit>
     @POST("v1/auth/google/challenge") suspend fun googleChallenge(): Response<GoogleChallenge>
     @POST("v1/auth/google") suspend fun googleLogin(@Body request: GoogleLoginRequest): Response<LoginDto>
     @POST("v1/auth/register") suspend fun register(@Body request: RegisterRequest): Response<LoginDto>
