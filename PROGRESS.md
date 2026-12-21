@@ -1,6 +1,6 @@
 # Tiến độ và ưu tiên sản phẩm
 
-**Cập nhật: 21/12/2026.** Người dùng đã commit đồng bộ Sổ tay. Đợt hiện tại bổ sung Sổ tay offline trên working tree Android `a854448` và backend `37a2f56`; dataset giữ nguyên. Chưa stage/commit, deploy hoặc nghiệm thu production cho thay đổi offline. Các kết quả bên dưới phân biệt kiểm thử local với trạng thái phát hành.
+**Cập nhật: 21/12/2026.** Sổ tay đồng bộ và offline đã commit/push lên `feat/sync`: Android đến `4835b41`, backend đến `ab5cc2f`. Quyền khách và Bếp AI theo tài khoản được đóng gói trên `feat/access-policy` ở cả hai repo; chưa tạo PR, merge hoặc deploy cho đợt quyền khách. Dataset giữ nguyên. Kết quả local được phân biệt với trạng thái phát hành production.
 
 ## Trạng thái hiện tại
 
@@ -13,20 +13,20 @@
 | Tài khoản | Email/password và Google dùng chung session; khôi phục phiên, hồ sơ, đăng xuất; vùng dữ liệu riêng cho khách/từng tài khoản | Đăng ký/đăng nhập email và Google đã được người dùng xác nhận trước đây; checklist production về restore/refresh/logout và lỗi đăng nhập vẫn mở ở FE-06 |
 | Quên mật khẩu | Android App Link, API forgot/reset, hàng đợi gửi email Resend, migration 000005 và kiểm thử | Chưa xác minh lại luồng gửi thư → mở liên kết → đổi mật khẩu trên production trong lần rà soát này |
 | Cập nhật ứng dụng | Android PR #11 đã merge: kiểm tra GitHub Release, xem thay đổi, tải APK, tiến độ/hủy tải và mở trình cài đặt; thay icon launcher | Chưa nghiệm thu cài nâng cấp qua hai bản release trên thiết bị trong lần rà soát này |
-| Bếp AI | Đã nối API, ngữ cảnh công thức/Tủ lạnh/khẩu vị và xử lý lỗi 503 | Cần kiểm tra `reply.turnId`, thời gian chờ 429 và Qwen thật khi máy AI bật |
+| Bếp AI | Yêu cầu đăng nhập ở UI/repository/backend; giữ ngữ cảnh món/khẩu phần qua đăng nhập, không tự gửi câu hỏi; xử lý phiên và lỗi 503 | Phát hành phối hợp Android/backend; còn `reply.turnId`, thời gian chờ chat 429 và Qwen thật khi máy AI bật |
 | Đồng bộ cá nhân | Sổ tay: API, migration 000006, receipt theo user, outbox bền, trạng thái/thử lại; các Activity cùng tài khoản chia sẻ bộ đồng bộ | Khẩu vị, Tủ lạnh và nhập dữ liệu khách chưa đồng bộ; không có worker khi app đóng |
 
 Chi tiết công việc: [TODO Android](TODO.md), [TODO backend](https://github.com/4recr-uit/ComNhaLaCanh_Backend/blob/main/TODO.md).
 
 ## Tính năng đã triển khai: Sổ tay đồng bộ
 
-**Sổ tay theo tài khoản đã được triển khai ở Android và Go.** Có thể thêm/bỏ lưu offline, giữ hàng đợi qua lần mở lại app và lấy danh sách từ tài khoản trên vùng lưu thiết bị khác. Bước phát hành còn lại là nâng cấp backend/migration 000006 và nghiệm thu server. Sau đó ưu tiên đồng bộ khẩu vị, rồi Tủ lạnh và nhập dữ liệu khách có xác nhận.
+**Sổ tay theo tài khoản đã được triển khai ở Android và Go.** Có thể thêm/bỏ lưu offline, giữ hàng đợi qua lần mở lại app và lấy danh sách từ tài khoản trên vùng lưu thiết bị khác. Bước phát hành còn lại là nâng cấp backend/migration 000006 và nghiệm thu server. Quyền khách/Bếp AI là đợt bổ sung hiện tại; sau phát hành ưu tiên đồng bộ khẩu vị, rồi Tủ lạnh và nhập dữ liệu khách có xác nhận.
 
 Mỗi ý định thêm/bỏ lưu có UUID và revision. Server áp dụng thao tác và lưu receipt trong cùng transaction. Request gửi lại trả snapshot hiện tại, không áp dụng lần nữa. Revision cũ trả 409/current; Android áp lại ý định chưa gửi theo từng món, giữ ý định mới hơn nếu người dùng sửa trong lúc chờ. Với cùng món trên hai thiết bị, ý định được server chấp nhận sau cùng quyết định trạng thái. Không dùng đồng hồ thiết bị và không ghi đè danh sách bằng snapshot cũ.
 
 | Thứ tự | Công việc | Lý do |
 |---|---|---|
-| 0 | Khẩu phần offline đã sửa; còn Khám phá/cache và lỗi phản hồi Bếp AI, nghiệm thu tài khoản/cập nhật APK | Điều kiện phát hành để dữ liệu và trạng thái hiển thị đáng tin cậy |
+| 0 | Nghiệm thu và phát hành quyền khách/Bếp AI; còn Khám phá/cache và lỗi phản hồi AI, nghiệm thu tài khoản/cập nhật APK | Chốt quyền sử dụng trước khi mở rộng đồng bộ; giữ dữ liệu và trạng thái hiển thị đáng tin cậy |
 | 1 | Phát hành Sổ tay đã triển khai; tiếp đến đồng bộ khẩu vị → Tủ lạnh → nhập dữ liệu khách | Hợp đồng Sổ tay đã là cơ sở cho đồng bộ, nhưng cần thiết kế xung đột riêng cho thiết lập và định lượng |
 | 2 | Danh sách đi chợ từ nguyên liệu còn thiếu | Nối bước chọn món với chuẩn bị bữa ăn; tận dụng kết quả so khớp nguyên liệu đã có |
 | 3 | Thực đơn nhiều ngày | Làm sau khi dữ liệu cá nhân và danh sách đi chợ ổn định; cần xử lý nhiều món/khẩu phần cùng lúc |
@@ -85,4 +85,38 @@ Trước khi mở rộng số món, cần đối chiếu schema và ánh xạ ID
 - Backend: `go test -race -count=1 ./...`, `go vet ./...`, `go build ./cmd/...` qua. `TEST_DATABASE_URL` trỏ đến PostgreSQL 16 Docker biệt lập, các test DB/migration không bị bỏ qua.
 - Docker E2E PowerShell qua với image mới: migration 1–6/idempotency, import, API nấu ăn/chat, auth, Sổ tay và metadata gốc cho offline; restart/cleanup. Smoke test Linux thêm kiểm tra metadata và đã kiểm tra cú pháp shell.
 - OpenAPI hợp lệ; **9 auth + 6 notebook + 70 offline cases** hợp lệ, fixture Android/backend khớp qua `scripts/validate_auth_contract.py --android ../ComNhaLaCanh`. Fixture offline gồm 9 món seed và 1 món số lẻ, mỗi món 7 mức khẩu phần.
-- Chưa stage/commit, truy vấn CI/CD hoặc deploy production cho đợt offline. Backend mới cần được phát hành để bản tải có basis chính xác; không có migration mới trong đợt này. Các lỗi phát hành/nghiệm thu auth/APK cũ trong TODO vẫn mở.
+- Đợt offline đã commit/push: Android `2a957ec` → `4835b41` (5 commit), backend `5de6bfe` → `ab5cc2f` (3 commit), đã có trong lịch sử nhánh đích qua các merge trước đợt quyền khách. Chưa nghiệm thu production trong lượt này. Backend mới cần được phát hành để bản tải có basis chính xác; không có migration mới. Các lỗi phát hành/nghiệm thu auth/APK cũ trong TODO vẫn mở.
+
+## Quyền khách và Bếp AI theo tài khoản
+
+| Chức năng | Khách | Tài khoản |
+|---|---|---|
+| Khám phá, tìm/lọc món, công thức và dinh dưỡng | Được dùng; nội dung mới cần mạng | Được dùng |
+| Tủ lạnh, khẩu vị và gợi ý món thông thường | Lưu trên thiết bị; gợi ý mới cần server | Hiện vẫn lưu trên thiết bị |
+| Sổ tay và bản tải offline | Lưu riêng trên thiết bị | Bookmark có đồng bộ, bản tải riêng trên thiết bị |
+| Đồng bộ Sổ tay, hồ sơ tài khoản | Cần đăng nhập | Được dùng với phiên hợp lệ |
+| Bếp AI / Hỏi AI từ công thức | Hiện nhắc đăng nhập, không gửi nội dung chat | Cần phiên hợp lệ, mạng và dịch vụ AI khả dụng |
+
+- **Android:** chính sách `FeatureAccessPolicy`; nhắc đăng nhập ở thanh điều hướng và chi tiết món; kiểm tra lại khi gửi/thử lại. Hủy giữ màn hiện tại. Đăng nhập thành công trở lại AI với món/khẩu phần, chờ người dùng tự gửi. Hủy màn đăng nhập xóa ý định mở AI để lần đăng nhập sau không tự mở lại.
+- **Ranh giới dữ liệu:** chỉ chuyển ngữ cảnh công thức công khai qua đăng nhập. Không chuyển Tủ lạnh, khẩu vị, Sổ tay, bản nháp tự nhập hoặc lịch sử chat của khách/tài khoản cũ. ViewModel bị hủy khi đổi tài khoản; phản hồi muộn hoặc đã hủy không được cập nhật vào phiên mới.
+- **Request:** lấy token của đúng tài khoản cho từng lần gửi, không gắn token vào API công khai; không tự phát lại câu hỏi, không theo redirect và không cache chat. `401/403` của token đang dùng xóa phiên tương ứng; lỗi 401 muộn của token cũ không xóa phiên mới và cho thử lại bằng thao tác của người dùng.
+- **Phiên và offline:** tài khoản cache với access token hết hạn khi offline báo cần mạng, không bị coi là khách. Khi có mạng mới gia hạn phiên; tôn trọng thời gian chờ refresh 429. Bếp AI không có chế độ trả lời offline.
+- **Backend:** `POST /v1/chat` xác thực session trước khi đọc body/gọi AI; khách/token sai/hết hạn/thu hồi nhận 401, dịch vụ auth không sẵn sàng không cho dùng ẩn danh. Giữ API catalog/recommendations công khai. OpenAPI 1.6.0, không có migration mới.
+- **Phát hành:** Android cũ không gửi Bearer token sẽ nhận 401 sau khi backend bật chính sách này. Cần phát hành Android hỗ trợ token và điều phối thời điểm áp dụng backend; MemoryStore không có auth nên không dùng AI, dù `CHAT_MODE=local`. Chưa deploy hoặc nghiệm thu production trong lượt này.
+
+### Kết quả kiểm chứng quyền khách
+
+- **Android bản cuối:** 155/155 unit test, 76/76 instrumentation qua, không lỗi hoặc bỏ qua. Lint 0 lỗi/30 cảnh báo; build debug/release thành công. Lượt đầy đủ cuối hoàn tất trong **5 phút 28 giây** trên `Recovery_Test`, API 37 (`emulator-5556`). Báo cáo XML xác nhận đủ 76 ca, gồm 7 ca UI quyền khách và 1 ca AI/Go/PostgreSQL thật mới.
+- **Tình huống mới:** khách mở AI từ mọi tab/chi tiết món; đóng hộp thoại; cỡ chữ lớn với nút tối thiểu 48dp; đăng nhập thất bại/thử lại; hủy đăng nhập rồi đăng nhập từ Hồ sơ; phục hồi ý định mở AI qua tái tạo màn hình; giữ đúng món/khẩu phần mà không tự gửi hoặc nhập dữ liệu khách; thu hồi phiên và xóa lịch sử cũ; offline → refresh thật; hai tài khoản độc lập. Các test form auth dùng thao tác chờ bàn phím đóng trước khi bấm submit, giữ nguyên assertion.
+- **HTTP/client:** unit test xác nhận khách không phát HTTP, Bearer được lấy lại cho mỗi request và không xuất hiện trên API công khai; 401/403 không tự gửi lại câu hỏi; redirect không chuyển token/nội dung; đổi tài khoản/hủy trong lúc chờ token hoặc response không nhận kết quả cũ; 401 muộn không xóa phiên mới; offline không thành nhắc đăng nhập, refresh 429 không bị phát lại.
+- **Backend:** 133 ca `go test -race -count=1 ./...` qua với PostgreSQL 16 biệt lập, không có test bị bỏ qua; `go vet ./...`, `go build ./cmd/...` qua. Có kiểm tra auth trước parse/inference, auth lỗi/không cấu hình, token hết hạn → refresh, logout, tài khoản bị khóa và độc lập hai user.
+- **Hợp đồng/vận hành thử nghiệm:** OpenAPI 1.6.0 và 9 auth + 6 notebook + 70 offline fixture cases hợp lệ, bản Android/backend khớp; validator kiểm tra thêm chat có Bearer và catalog/recommendations vẫn công khai. Docker E2E PowerShell qua với image Linux: khách 401 → tài khoản dùng AI → logout không còn dùng AI, cùng các ca auth/Sổ tay/migration/import/restart. Smoke shell chạy thật qua cả nhánh guest và có token; kiểm tra cú pháp hai script shell qua.
+- **Tích hợp nhánh đích:** `feat/access-policy` trên origin đã có Android `736c9dc` (nội dung mã giống bản đã kiểm chứng) và backend `7018140` với thay đổi chat/catalog mới. Giữ nguyên các thay đổi này; thêm Bearer thử nghiệm cho ca catalog có sẵn. Chạy lại backend với PostgreSQL riêng: **141 ca Go race test qua**, 1 ca tùy chọn `TestRun014Chat` bỏ qua do chưa cấu hình corpus/gateway lớn; các ca auth/DB đều chạy. Vet/build và hợp đồng API tiếp tục qua.
+- **Giới hạn nghiệm thu:** inference kiểm thử bằng local grounded và mock lỗi Qwen; Qwen thật và production vẫn theo checklist cũ. Không thêm migration, không sửa dataset. Quyền khách được đóng gói trên `feat/access-policy`; chưa tạo PR, merge hoặc deploy trong lượt này.
+- **Dọn kiểm thử:** đã dừng API local, dọn container PostgreSQL biệt lập và mapping `adb reverse` sau khi hoàn tất.
+
+Lệnh kiểm chứng Android đầy đủ (API thử nghiệm/DB riêng đã sẵn sàng, `adb reverse tcp:18081 tcp:18081`):
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.notebookTestBaseUrl=http://127.0.0.1:18081/"
+```

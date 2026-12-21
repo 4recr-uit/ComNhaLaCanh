@@ -68,7 +68,20 @@ class DefaultAppContainer(
     override val ingredientRepository: IngredientRepository = DefaultIngredientRepository(apiClient.kitchenApi, localCache)
     override val recipeRepository: RecipeRepository = DefaultRecipeRepository(apiClient.kitchenApi, localCache, offlineStore)
     override val recommendationRepository: RecommendationRepository = DefaultRecommendationRepository(apiClient.kitchenApi, localCache)
-    override val chatRepository: ChatRepository = DefaultChatRepository(apiClient.chatApi)
+    override val chatRepository: ChatRepository = DefaultChatRepository(
+        apiClient.chatApi,
+        accessToken = {
+            val manager = (appContext as? ComNhaLaCanhApplication)?.authSessionManager
+            if (accountId == null || manager == null) null else manager.requireAccessTokenFor(accountId)
+        },
+        activeAccount = {
+            accountId != null && (appContext as? ComNhaLaCanhApplication)?.authSessionManager?.state?.value?.user?.id == accountId
+        },
+        onUnauthorized = { token ->
+            if (accountId != null) (appContext as? ComNhaLaCanhApplication)?.authSessionManager?.rejectAccessTokenFor(accountId, token) ?: false
+            else false
+        },
+    )
 
     override val notebookOffline: NotebookOfflineManager? = offlineStore?.let { store ->
         val manager = (appContext as? ComNhaLaCanhApplication)?.authSessionManager

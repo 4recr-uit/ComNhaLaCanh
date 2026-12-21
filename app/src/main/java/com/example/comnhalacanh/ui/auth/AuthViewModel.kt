@@ -83,11 +83,11 @@ class AuthViewModel(private val manager: SessionManager, context: Context) : Vie
         }
     }
 
-    class Factory(private val context: Context) : ViewModelProvider.Factory {
+    class Factory(private val context: Context, private val manager: SessionManager? = null) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val application = context.applicationContext as ComNhaLaCanhApplication
-            return AuthViewModel(application.authSessionManager, application) as T
+            return AuthViewModel(manager ?: application.authSessionManager, application) as T
         }
     }
 }

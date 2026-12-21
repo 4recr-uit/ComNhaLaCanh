@@ -1,6 +1,6 @@
 # TODO Android · Tài khoản và đồng bộ dữ liệu
 
-**Cập nhật 21/12/2026:** đồng bộ Sổ tay đã được người dùng commit. Đợt này hoàn thiện Sổ tay offline trên working tree dựa trên Android `a854448`/backend `37a2f56`: tự tải đầy đủ công thức/ảnh, tìm nội dung đã tải và đổi khẩu phần khi mất mạng. Chưa stage, commit hoặc deploy thay đổi offline. Xem [tiến độ và kiểm chứng](PROGRESS.md).
+**Cập nhật 21/12/2026:** Sổ tay đồng bộ/offline đã commit và push lên `feat/sync` (Android `4835b41`, backend `ab5cc2f`). Quyền khách và bắt buộc đăng nhập khi dùng Bếp AI ở Android/backend được đóng gói trên `feat/access-policy`; chưa tạo PR, merge hoặc deploy trong lượt này. Xem [tiến độ và kiểm chứng](PROGRESS.md).
 
 **Mục tiêu đầu tiên** là để người dùng đăng ký/đăng nhập bằng email hoặc Google, khôi phục phiên sau khi mở lại ứng dụng và đăng xuất mà vẫn giữ dữ liệu khách. Backend cùng migration 000004 đã được deploy; người dùng đã xác nhận đăng ký/đăng nhập email và đăng nhập Google thành công trên Android.
 
@@ -23,6 +23,14 @@
 
 - [x] **FE-07 · Khôi phục mật khẩu cùng BE-07.** Android nối API quên mật khẩu và đặt mật khẩu, xử lý liên kết dùng một lần/hết hạn, giữ token khi Activity tạo lại và không đăng xuất nhầm phiên tài khoản khác. E2E local xác nhận đổi mật khẩu, link dùng lại bị từ chối, phiên cũ bị thu hồi và mật khẩu mới đăng nhập được. Release CI kiểm tra chứng thư APK khớp `assetlinks.json` của `hdatuan.dev`.
 - [x] **FE-08 · Google cùng BE-08.** Credential Manager nhận nonce từ backend, gửi ID token cùng challenge để Go xác minh. Android chỉ lưu session do backend cấp; đăng nhập Google dùng chung refresh/logout với email/password.
+
+## Quyền khách · Bếp AI theo tài khoản
+
+- [x] **FE-ACCESS-01 · Chính sách quyền.** Khách giữ Khám phá, công thức, Tủ lạnh/khẩu vị, gợi ý thường và Sổ tay/offline cục bộ. AI, đồng bộ Sổ tay và hồ sơ tài khoản yêu cầu đăng nhập.
+- [x] **FE-ACCESS-02 · Nhắc đăng nhập.** Mọi lối vào AI hiện cùng hộp thoại; hủy giữ màn/món. Đăng nhập thành công quay lại món/khẩu phần; không tự gửi câu hỏi hoặc nhập dữ liệu khách. Hủy đăng nhập hủy cả ý định mở AI; ý định công khai được giữ qua phục hồi màn hình.
+- [x] **FE-ACCESS-03 · API và phiên.** Lấy token đúng account ở mỗi request, không theo redirect/cache/phát lại chat; kiểm tra account/cancellation trước và sau request. Offline với phiên cache báo lỗi mạng, token bị thu hồi yêu cầu đăng nhập lại, 401 muộn không xóa phiên mới.
+- [x] **FE-ACCESS-04 · Kiểm chứng cuối.** 155/155 unit và 76/76 instrumentation qua, không lỗi/bỏ qua; có API/PostgreSQL biệt lập thật. Lint 0 lỗi/30 cảnh báo, build debug/release qua. Lượt hồi quy cuối hoàn tất trong 5 phút 28 giây. Giữ các assertion form auth và ổn định thao tác submit bằng chờ bàn phím đóng. Chi tiết ở PROGRESS.
+- [ ] **FE-ACCESS-05 · Phát hành phối hợp.** Android cũ không có Bearer chat sẽ nhận 401 từ backend mới. Phát hành Android hỗ trợ token và điều phối backend, nghiệm thu khách/đăng nhập/AI trên production. Không có migration mới.
 
 ## P2 · Đồng bộ dữ liệu cá nhân
 
