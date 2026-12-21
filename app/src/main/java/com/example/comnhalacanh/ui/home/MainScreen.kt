@@ -57,6 +57,7 @@ import com.example.comnhalacanh.ui.profile.TasteEditorScreen
 import com.example.comnhalacanh.ui.recipe.RecipeDetailScreen
 import com.example.comnhalacanh.ui.recipe.RecipeDetailViewModel
 import com.example.comnhalacanh.ui.theme.*
+import com.example.comnhalacanh.ui.update.AppUpdateUiState
 
 private enum class FridgeRoute { Edit, Suggestions }
 
@@ -75,6 +76,11 @@ fun MainScreen(
     user: com.example.comnhalacanh.data.auth.AuthUser? = null,
     onLogout: () -> Unit = {},
     sessionMessage: String? = null,
+    updateState: AppUpdateUiState = AppUpdateUiState(),
+    onCheckUpdate: () -> Unit = {},
+    onStartUpdate: () -> Unit = {},
+    onCancelUpdate: () -> Unit = {},
+    onOpenInstallPermission: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resolvedContainer = remember(container, preferences, context) {
@@ -412,6 +418,11 @@ fun MainScreen(
                     user = user,
                     onLogout = onLogout,
                     sessionMessage = sessionMessage,
+                    updateState = updateState,
+                    onCheckUpdate = onCheckUpdate,
+                    onStartUpdate = onStartUpdate,
+                    onCancelUpdate = onCancelUpdate,
+                    onOpenInstallPermission = onOpenInstallPermission,
                 )
             } else {
                 LazyColumn(

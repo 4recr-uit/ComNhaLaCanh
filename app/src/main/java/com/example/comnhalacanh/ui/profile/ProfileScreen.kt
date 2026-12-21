@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.theme.*
+import com.example.comnhalacanh.ui.update.AppUpdateUiState
+import com.example.comnhalacanh.ui.update.formatMegabytes
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -35,6 +38,11 @@ fun ProfileScreen(
     user: com.example.comnhalacanh.data.auth.AuthUser? = null,
     onLogout: () -> Unit = {},
     sessionMessage: String? = null,
+    updateState: AppUpdateUiState = AppUpdateUiState(),
+    onCheckUpdate: () -> Unit = {},
+    onStartUpdate: () -> Unit = {},
+    onCancelUpdate: () -> Unit = {},
+    onOpenInstallPermission: () -> Unit = {},
 ) {
     LazyColumn(
         state = listState, modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("profile_list"),
@@ -102,6 +110,123 @@ fun ProfileScreen(
                         Text(stringResource(R.string.profile_taste_edit), style = MaterialTheme.typography.labelMedium)
                     }
                     Text(stringResource(R.string.profile_taste_note), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+            }
+        }
+        item("update") {
+            val release = updateState.availableRelease
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, DecorativeOutline),
+                modifier = Modifier.testTag("profile_update_card"),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(R.string.profile_update_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        stringResource(R.string.profile_update_current, updateState.installedVersionName),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                    )
+                    if (release != null) {
+                        Surface(color = OrganicOlive, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(
+                                    R.string.profile_update_available,
+                                    release.versionName,
+                                    formatMegabytes(release.apkSizeBytes),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextCocoa,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                    if (updateState.downloading) {
+                        val fraction = updateState.progressFraction
+                        if (fraction != null) {
+                            LinearProgressIndicator(
+                                progress = { fraction },
+                                color = BrandTerracotta,
+                                trackColor = SurfaceBeige,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                stringResource(
+                                    R.string.update_downloading_progress,
+                                    (fraction * 100f).roundToInt(),
+                                    formatMegabytes(updateState.downloadedBytes),
+                                    formatMegabytes(updateState.totalBytes),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = BrandTerracotta,
+                                trackColor = SurfaceBeige,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onCancelUpdate,
+                            modifier = Modifier.fillMaxWidth().testTag("profile_cancel_update"),
+                            contentPadding = PaddingValues(12.dp),
+                        ) {
+                            Text(stringResource(R.string.update_cancel_download), style = MaterialTheme.typography.labelMedium)
+                        }
+                    } else {
+                        if (updateState.awaitingInstallPermission) {
+                            Text(
+                                stringResource(R.string.update_install_permission_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BrandTerracotta,
+                            )
+                            Button(
+                                onClick = onOpenInstallPermission,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_start_update"),
+                            ) {
+                                Text(stringResource(R.string.update_open_permission), style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else if (release != null) {
+                            val primaryLabel = if (updateState.readyApkFile != null) {
+                                stringResource(R.string.update_install_now)
+                            } else {
+                                stringResource(R.string.profile_update_action, release.versionName)
+                            }
+                            Button(
+                                onClick = onStartUpdate,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_start_update"),
+                            ) {
+                                Text(primaryLabel, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onCheckUpdate,
+                            enabled = !updateState.checking,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_check_update"),
+                            contentPadding = PaddingValues(12.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (updateState.checking) R.string.profile_update_checking else R.string.profile_update_check,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                    if (updateState.statusMessage != null) {
+                        Text(
+                            updateState.statusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (updateState.isError) MaterialTheme.colorScheme.error else TextSecondary,
+                            modifier = Modifier.testTag("profile_update_status"),
+                        )
+                    }
                 }
             }
         }
