@@ -3,6 +3,9 @@ package com.example.comnhalacanh.data.auth
 import com.example.comnhalacanh.data.network.AuthFailure
 import com.example.comnhalacanh.data.network.AuthFailureKind
 import com.example.comnhalacanh.data.network.AuthResult
+import com.example.comnhalacanh.domain.model.AppError
+import com.example.comnhalacanh.domain.model.AppErrorKind
+import com.example.comnhalacanh.domain.model.AppException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,6 +122,35 @@ class SessionManager(
     suspend fun accessTokenFor(accountId: String): String? = mutex.withLock {
         if (current?.user?.id != accountId) return@withLock null
         ensureAccess()?.takeIf { it.user.id == accountId }?.accessToken
+    }
+
+    /** A cached offline account is distinct from a guest, even when its access token expired. */
+    suspend fun requireAccessTokenFor(accountId: String): String = mutex.withLock {
+        fun unauthenticated(): Nothing = throw AppException(AppError(
+            AppErrorKind.Unauthenticated, 401, "UNAUTHENTICATED", "Đăng nhập để dùng Bếp AI.", retryable = false,
+        ))
+        if (current?.user?.id != accountId) unauthenticated()
+        val token = ensureAccess()?.accessToken
+        if (token != null) return@withLock token
+        if (current?.user?.id != accountId) unauthenticated()
+        if (!networkAvailable()) throw AppException(AppError(
+            AppErrorKind.Offline, code = "OFFLINE", userMessage = "Cần kết nối mạng để dùng Bếp AI.",
+            isOffline = true,
+        ))
+        val failure = state.value.failure
+        if (failure?.kind == AuthFailureKind.RateLimited) throw AppException(AppError(
+            AppErrorKind.RateLimited, 429, "RATE_LIMITED", "Chưa thể gia hạn phiên. Vui lòng thử lại sau.",
+            retryAfterSeconds = failure.retryAfterSeconds,
+        ))
+        throw AppException(AppError(AppErrorKind.ServiceUnavailable, 503, "SERVICE_UNAVAILABLE",
+            "Chưa thể kiểm tra phiên đăng nhập. Vui lòng thử lại sau."))
+    }
+
+    /** A late 401 from an old request must never clear a newer session or another account. */
+    suspend fun rejectAccessTokenFor(accountId: String, token: String) = mutex.withLock {
+        if (current?.user?.id != accountId || current?.accessToken != token) return@withLock false
+        forget("Phiên đã hết hạn. Vui lòng đăng nhập lại.")
+        true
     }
 
     suspend fun logout() = mutex.withLock {
