@@ -65,6 +65,14 @@ class ApiClient(
         .addConverterFactory(converterFactory)
         .build()
         .create(ChatApi::class.java)
+
+    val notebookApi: com.example.comnhalacanh.data.notebook.NotebookApi = Retrofit.Builder()
+        .baseUrl(normalizedBaseUrl)
+        .client(baseOkHttpClient.newBuilder().followRedirects(false).followSslRedirects(false)
+            .retryOnConnectionFailure(false).cache(null).callTimeout(30, TimeUnit.SECONDS).build())
+        .addConverterFactory(converterFactory)
+        .build()
+        .create(com.example.comnhalacanh.data.notebook.NotebookApi::class.java)
 }
 
 /**

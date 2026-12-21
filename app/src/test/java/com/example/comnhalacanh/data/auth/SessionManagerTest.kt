@@ -8,6 +8,17 @@ import org.junit.Test
 import java.time.Instant
 
 class SessionManagerTest {
+    @Test fun notebookCannotObtainAnotherAccountsTokenOrTokenAfterLogout() = runTest {
+        val repo = FakeRepository()
+        val store = MemoryStore(stored())
+        val manager = manager(repo, store)
+        manager.restore()
+        assertEquals("old-access", manager.accessTokenFor(user.id))
+        assertNull(manager.accessTokenFor("another-user"))
+        assertEquals(0, repo.refreshCount)
+        manager.logout()
+        assertNull(manager.accessTokenFor(user.id))
+    }
     private val now = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
     private val user = AuthUser("c6a960bd-3c6e-4a93-9001-b9c056d57829", "An", "an@gmail.com", true)
     private fun tokens(access: String = "a", refresh: String = "r") = SessionTokens(access, 900, refresh, Instant.ofEpochMilli(now + 86400_000).toString())

@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -87,7 +88,10 @@ fun AppRoot(
     }
     val resolvedContainer = remember(userId, container, preferences) {
         if (userId == null) container ?: DefaultAppContainer(context, preferences)
-        else DefaultAppContainer(context = context, accountId = userId)
+        else (context.applicationContext as com.example.comnhalacanh.ComNhaLaCanhApplication).accountContainer(userId)
+    }
+    LaunchedEffect(resolvedContainer, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { resolvedContainer.notebookSync?.run() }
     }
     LaunchedEffect(autoCheckUpdates) {
         if (autoCheckUpdates) updater.checkOnStartup()

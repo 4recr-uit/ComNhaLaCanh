@@ -114,6 +114,12 @@ class SessionManager(
     /** Protected API callers can obtain a current token without concurrent refreshes. */
     suspend fun accessToken(): String? = mutex.withLock { ensureAccess()?.accessToken }
 
+    /** Account-scoped callers must never receive the token of a newly signed-in user. */
+    suspend fun accessTokenFor(accountId: String): String? = mutex.withLock {
+        if (current?.user?.id != accountId) return@withLock null
+        ensureAccess()?.takeIf { it.user.id == accountId }?.accessToken
+    }
+
     suspend fun logout() = mutex.withLock {
         val previous = current
         mutableState.value = mutableState.value.copy(busy = true, operation = SessionOperation.Logout)
