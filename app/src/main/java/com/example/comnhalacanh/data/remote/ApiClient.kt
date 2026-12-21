@@ -42,6 +42,9 @@ class ApiClient(
      * and retryOnConnectionFailure = false so POST /v1/chat never duplicates questions.
      */
     val chatOkHttpClient: OkHttpClient = baseOkHttpClient.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .cache(null)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(65, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
@@ -65,6 +68,14 @@ class ApiClient(
         .addConverterFactory(converterFactory)
         .build()
         .create(ChatApi::class.java)
+
+    val notebookApi: com.example.comnhalacanh.data.notebook.NotebookApi = Retrofit.Builder()
+        .baseUrl(normalizedBaseUrl)
+        .client(baseOkHttpClient.newBuilder().followRedirects(false).followSslRedirects(false)
+            .retryOnConnectionFailure(false).cache(null).callTimeout(30, TimeUnit.SECONDS).build())
+        .addConverterFactory(converterFactory)
+        .build()
+        .create(com.example.comnhalacanh.data.notebook.NotebookApi::class.java)
 }
 
 /**

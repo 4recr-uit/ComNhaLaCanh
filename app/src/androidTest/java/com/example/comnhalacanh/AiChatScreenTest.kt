@@ -12,7 +12,7 @@ class AiChatScreenTest {
     @get:Rule val compose = createComposeRule()
     private fun start(offline503: Boolean = false): FakeTestContainer {
         val container = FakeTestContainer(chatOffline503 = offline503)
-        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = container, user = signedInTestUser) } }
         compose.onNodeWithTag("open_ai").performClick()
         return container
     }
@@ -83,7 +83,7 @@ class AiChatScreenTest {
     @Test fun historyAndDraftRestoreAcrossTabsAndSavedState() {
         val restoration = StateRestorationTester(compose)
         val container = FakeTestContainer()
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container, user = signedInTestUser) } }
         compose.onNodeWithTag("open_ai").performClick()
         send("dau hu")
         compose.onNodeWithTag("ai_input").performTextInput("cau hoi dang viet")
@@ -121,7 +121,7 @@ class AiChatScreenTest {
     @Test fun pendingReplySurvivesRestorationAndBlocksDuplicateSend() {
         val restoration = StateRestorationTester(compose)
         val container = FakeTestContainer()
-        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container) } }
+        restoration.setContent { ComNhaLaCanhTheme { MainScreen(container = container, user = signedInTestUser) } }
         compose.onNodeWithTag("open_ai").performClick()
         compose.onNodeWithTag("ai_input").performTextInput("dau hu")
         compose.onNodeWithTag("ai_input").performImeAction()

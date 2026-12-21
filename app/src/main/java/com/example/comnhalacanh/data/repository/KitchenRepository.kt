@@ -3,6 +3,7 @@ package com.example.comnhalacanh.data.repository
 import android.content.SharedPreferences
 import com.example.comnhalacanh.data.GuestKitchen
 import com.example.comnhalacanh.data.LegacyKitchenMigrator
+import com.example.comnhalacanh.data.notebook.NotebookLocalStore
 import com.example.comnhalacanh.ui.fridge.PantryItem
 import com.example.comnhalacanh.ui.profile.TastePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +27,12 @@ interface KitchenRepository {
 
 class DefaultKitchenRepository(
     private val preferences: SharedPreferences?,
+    private val notebook: NotebookLocalStore? = null,
 ) : KitchenRepository {
     private val _kitchen = MutableStateFlow(GuestKitchen.load(preferences))
     override val kitchen: StateFlow<GuestKitchen> = _kitchen.asStateFlow()
+
+    init { notebook?.observeSavedIds { ids -> updateAndPersist { it.copy(savedIds = ids) } } }
 
     private fun updateAndPersist(transform: (GuestKitchen) -> GuestKitchen) {
         var latest: GuestKitchen? = null
@@ -78,6 +82,7 @@ class DefaultKitchenRepository(
     }
 
     override fun setRecipeSaved(recipeId: String, saved: Boolean) {
+        if (notebook != null) { notebook.setSaved(recipeId, saved); return }
         if (recipeId.isBlank()) return
         updateAndPersist { current ->
             val next = if (saved) {
@@ -90,6 +95,7 @@ class DefaultKitchenRepository(
     }
 
     override fun toggleRecipeSaved(recipeId: String) {
+        if (notebook != null) { notebook.toggleSaved(recipeId); return }
         if (recipeId.isBlank()) return
         updateAndPersist { current ->
             val next = if (recipeId in current.savedIds) {
@@ -102,6 +108,7 @@ class DefaultKitchenRepository(
     }
 
     override fun removeSavedRecipes(recipeIds: List<String>) {
+        if (notebook != null) { recipeIds.forEach { notebook.setSaved(it, false) }; return }
         if (recipeIds.isEmpty()) return
         val removeSet = recipeIds.toSet()
         updateAndPersist { current ->
@@ -110,6 +117,7 @@ class DefaultKitchenRepository(
     }
 
     override fun restoreSavedRecipes(recipeIds: List<String>) {
+        if (notebook != null) { recipeIds.forEach { notebook.setSaved(it, true) }; return }
         if (recipeIds.isEmpty()) return
         updateAndPersist { current ->
             current.copy(savedIds = (current.savedIds + recipeIds).distinct())

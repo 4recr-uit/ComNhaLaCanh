@@ -20,7 +20,7 @@
     <string name="google_login">Tiếp tục với Google</string>
     <string name="auth_signing_in">Đang đăng nhập…</string>
     <string name="auth_first_login">Lần đầu đăng nhập sẽ tạo tài khoản cho bạn.</string>
-    <string name="profile_signed_in_note">Tủ lạnh, khẩu vị và sổ tay hiện lưu riêng cho tài khoản này trên thiết bị; chưa đồng bộ lên máy chủ.</string>
+    <string name="profile_signed_in_note">Sổ tay đồng bộ theo tài khoản khi ứng dụng đang mở. Tủ lạnh và khẩu vị vẫn lưu riêng trên thiết bị này.</string>
     <string name="profile_logout">Đăng xuất</string>
     <string name="error_email">Nhập địa chỉ email hợp lệ, ví dụ ban@example.com.</string>
     <string name="error_name">Nhập họ và tên.</string>
@@ -81,7 +81,7 @@
     <string name="profile_title">Góc nhỏ của bạn</string>
     <string name="profile_about">Về Cơm Nhà Lá Cành</string>
     <string name="profile_about_body">Một cuốn sổ tay nấu ăn mang cảm hứng từ bữa cơm Việt. Mỗi khẩu vị, một công thức riêng.</string>
-    <string name="profile_local_notice">Tủ lạnh, Sổ tay và khẩu vị được lưu trên thiết bị này. Khi tìm món, xem công thức hoặc dùng Bếp AI, nguyên liệu đã chọn, số khẩu phần, khẩu vị và câu hỏi được gửi tới máy chủ Cơm Nhà Lá Cành để xử lý.</string>
+    <string name="profile_local_notice">Tủ lạnh, khẩu vị và Sổ tay khách được lưu trên thiết bị này. Khi đăng nhập, danh sách món đã lưu của tài khoản được đồng bộ với máy chủ Cơm Nhà Lá Cành. Khi tìm món, xem công thức hoặc dùng Bếp AI, nguyên liệu đã chọn, số khẩu phần, khẩu vị và câu hỏi được gửi tới máy chủ để xử lý.</string>
     <string name="common_retry">Thử lại</string>
     <string name="common_loading">Đang tải…</string>
     <string name="common_cached_notice">Đang hiển thị dữ liệu đã lưu trên máy (ngoại tuyến).</string>

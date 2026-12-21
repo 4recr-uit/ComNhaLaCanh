@@ -3,6 +3,9 @@ package com.example.comnhalacanh.data.auth
 import com.example.comnhalacanh.data.network.AuthFailure
 import com.example.comnhalacanh.data.network.AuthFailureKind
 import com.example.comnhalacanh.data.network.AuthResult
+import com.example.comnhalacanh.domain.model.AppError
+import com.example.comnhalacanh.domain.model.AppErrorKind
+import com.example.comnhalacanh.domain.model.AppException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +30,7 @@ data class SessionState(
 class SessionManager(
     private val repository: AuthRepository,
     private val store: SessionStore,
+    private val networkAvailable: () -> Boolean = { true },
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -114,6 +118,41 @@ class SessionManager(
     /** Protected API callers can obtain a current token without concurrent refreshes. */
     suspend fun accessToken(): String? = mutex.withLock { ensureAccess()?.accessToken }
 
+    /** Account-scoped callers must never receive the token of a newly signed-in user. */
+    suspend fun accessTokenFor(accountId: String): String? = mutex.withLock {
+        if (current?.user?.id != accountId) return@withLock null
+        ensureAccess()?.takeIf { it.user.id == accountId }?.accessToken
+    }
+
+    /** A cached offline account is distinct from a guest, even when its access token expired. */
+    suspend fun requireAccessTokenFor(accountId: String): String = mutex.withLock {
+        fun unauthenticated(): Nothing = throw AppException(AppError(
+            AppErrorKind.Unauthenticated, 401, "UNAUTHENTICATED", "Đăng nhập để dùng Bếp AI.", retryable = false,
+        ))
+        if (current?.user?.id != accountId) unauthenticated()
+        val token = ensureAccess()?.accessToken
+        if (token != null) return@withLock token
+        if (current?.user?.id != accountId) unauthenticated()
+        if (!networkAvailable()) throw AppException(AppError(
+            AppErrorKind.Offline, code = "OFFLINE", userMessage = "Cần kết nối mạng để dùng Bếp AI.",
+            isOffline = true,
+        ))
+        val failure = state.value.failure
+        if (failure?.kind == AuthFailureKind.RateLimited) throw AppException(AppError(
+            AppErrorKind.RateLimited, 429, "RATE_LIMITED", "Chưa thể gia hạn phiên. Vui lòng thử lại sau.",
+            retryAfterSeconds = failure.retryAfterSeconds,
+        ))
+        throw AppException(AppError(AppErrorKind.ServiceUnavailable, 503, "SERVICE_UNAVAILABLE",
+            "Chưa thể kiểm tra phiên đăng nhập. Vui lòng thử lại sau."))
+    }
+
+    /** A late 401 from an old request must never clear a newer session or another account. */
+    suspend fun rejectAccessTokenFor(accountId: String, token: String) = mutex.withLock {
+        if (current?.user?.id != accountId || current?.accessToken != token) return@withLock false
+        forget("Phiên đã hết hạn. Vui lòng đăng nhập lại.")
+        true
+    }
+
     suspend fun logout() = mutex.withLock {
         val previous = current
         mutableState.value = mutableState.value.copy(busy = true, operation = SessionOperation.Logout)
@@ -127,6 +166,7 @@ class SessionManager(
     }
 
     private suspend fun validateProfile() {
+        if (!networkAvailable()) return // Keep the cached account available for local reading.
         val session = ensureAccess() ?: return
         when (val result = repository.me(session.accessToken)) {
             is AuthResult.Success -> {
@@ -157,12 +197,16 @@ class SessionManager(
         val saved = current ?: return null
         val now = nowMillis()
         if (OffsetDateTime.parse(saved.refreshExpiresAt).toInstant().toEpochMilli() <= now) { forget("Phiên đã hết hạn. Vui lòng đăng nhập lại."); return null }
+        // No rotation has been attempted: retaining this refresh token is safe.
+        // Never return an expired access token to a protected API caller.
+        if (!networkAvailable()) return saved.takeIf { it.accessExpiresAt > now }
         if (saved.refreshNotBeforeMillis > now) return saved.takeIf { it.accessExpiresAt > now }
         return if (saved.accessExpiresAt > now + 30_000) saved else rotate()
     }
 
     private suspend fun rotate(): StoredSession? {
         val saved = current ?: return null
+        if (!networkAvailable()) return null
         if (saved.refreshNotBeforeMillis > nowMillis()) return null
         // If the process dies after the server rotates but before saving, never replay the old refresh token.
         store.write(saved.pending())

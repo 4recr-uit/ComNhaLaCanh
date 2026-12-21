@@ -16,6 +16,11 @@ import org.junit.Test
 
 class AuthScreenTest {
     @get:Rule val compose = createComposeRule()
+    private fun submitForm() {
+        // Espresso waits for the platform IME to close before pointer coordinates are used.
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("submit").performScrollTo().performClick()
+    }
     @Test fun emailAndGoogleAuthKeepGuestModeAvailable() {
         var google = 0; var guest = 0
         compose.setContent { ComNhaLaCanhTheme { AuthRoute(onExplore = { guest++ }, onGoogleSignIn = { google++ }) } }
@@ -40,11 +45,11 @@ class AuthScreenTest {
             }
         }
         compose.onNodeWithTag("open_register").performScrollTo().performClick()
-        compose.onNodeWithTag("name").performTextInput("Nguyễn An")
-        compose.onNodeWithTag("email").performTextInput("an@example.com")
-        compose.onNodeWithTag("password").performTextInput("a sufficiently long password")
-        compose.onNodeWithTag("confirmation").performTextInput("a sufficiently long password")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.onNodeWithTag("name").performTextReplacement("Nguyễn An")
+        compose.onNodeWithTag("email").performTextReplacement("an@example.com")
+        compose.onNodeWithTag("password").performTextReplacement("a sufficiently long password")
+        compose.onNodeWithTag("confirmation").performTextReplacement("a sufficiently long password")
+        submitForm()
         compose.runOnIdle { assertEquals(listOf("Nguyễn An", "an@example.com", "a sufficiently long password"), submitted) }
     }
 
@@ -55,9 +60,9 @@ class AuthScreenTest {
                 AuthRoute(onLogin = { email, password -> submitted = listOf(email, password) })
             }
         }
-        compose.onNodeWithTag("email").performTextInput("an@example.com")
-        compose.onNodeWithTag("password").performTextInput("old-password")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.onNodeWithTag("email").performTextReplacement("an@example.com")
+        compose.onNodeWithTag("password").performTextReplacement("old-password")
+        submitForm()
         compose.runOnIdle { assertEquals(listOf("an@example.com", "old-password"), submitted) }
     }
 
@@ -73,16 +78,16 @@ class AuthScreenTest {
                 })
             }
         }
-        compose.onNodeWithTag("email").performTextInput("an@example.com")
-        compose.onNodeWithTag("password").performTextInput("old-password")
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        compose.onNodeWithTag("email").performTextReplacement("an@example.com")
+        compose.onNodeWithTag("password").performTextReplacement("old-password")
+        submitForm()
         compose.runOnIdle { assertEquals(listOf("old-password"), submitted) }
 
         compose.runOnIdle {
             busy = false
             message = "Chưa kết nối được máy chủ. Vui lòng thử lại."
         }
-        compose.onNodeWithTag("submit").performScrollTo().performClick()
+        submitForm()
         compose.runOnIdle { assertEquals(listOf("old-password", "old-password"), submitted) }
     }
     @Test fun busyStateDisablesDuplicateSignInAndGuestNavigation() {

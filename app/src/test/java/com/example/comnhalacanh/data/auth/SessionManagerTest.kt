@@ -8,6 +8,102 @@ import org.junit.Test
 import java.time.Instant
 
 class SessionManagerTest {
+    @Test fun aiRequiresCorrectAccountAndNeverConfusesExpiredOfflineAccessWithGuest() = runTest {
+        val repo = FakeRepository()
+        val manager = SessionManager(repo, MemoryStore(stored(expired = true)), networkAvailable = { false }, nowMillis = { now })
+        manager.restore()
+        suspend fun expect(kind: com.example.comnhalacanh.domain.model.AppErrorKind, account: String) {
+            try { manager.requireAccessTokenFor(account); fail("Expected protected access failure") }
+            catch (e: com.example.comnhalacanh.domain.model.AppException) { assertEquals(kind, e.error.kind) }
+        }
+        expect(com.example.comnhalacanh.domain.model.AppErrorKind.Offline, user.id)
+        expect(com.example.comnhalacanh.domain.model.AppErrorKind.Unauthenticated, "other-account")
+        assertEquals(user, manager.state.value.user)
+        assertEquals(0, repo.refreshCount)
+        assertEquals(0, repo.meCount)
+        manager.logout()
+        expect(com.example.comnhalacanh.domain.model.AppErrorKind.Unauthenticated, user.id)
+    }
+
+    @Test fun aiAccessRefreshesOnceAndLateUnauthorizedCannotClearAnotherSession() = runTest {
+        val repo = FakeRepository()
+        val manager = manager(repo, MemoryStore(stored()))
+        manager.restore()
+        assertEquals("old-access", manager.requireAccessTokenFor(user.id))
+        manager.rejectAccessTokenFor("another-account", "old-access")
+        assertEquals(user, manager.state.value.user)
+        repo.meResult = AuthResult.Failure(AuthFailure(AuthFailureKind.Unauthenticated))
+        manager.refreshProfile()
+        // A refresh succeeded, but the second profile check also rejected the new session.
+        assertNull(manager.state.value.user)
+        assertEquals(1, repo.refreshCount)
+        repo.meResult = AuthResult.Success(user)
+        manager.login("an@example.com", "a sufficiently long password")
+        manager.rejectAccessTokenFor(user.id, "old-access")
+        assertEquals(user, manager.state.value.user)
+        manager.rejectAccessTokenFor(user.id, "a")
+        assertNull(manager.state.value.user)
+    }
+
+    @Test fun aiRefreshRateLimitRetainsAccountAndDoesNotReplayRotation() = runTest {
+        val repo = FakeRepository().apply {
+            refreshed = AuthResult.Failure(AuthFailure(AuthFailureKind.RateLimited, httpStatus = 429, retryAfterSeconds = 60))
+        }
+        val manager = manager(repo, MemoryStore(stored(expired = true)))
+        manager.restore()
+        repeat(2) {
+            try { manager.requireAccessTokenFor(user.id); fail("Expected rate limit") }
+            catch (e: com.example.comnhalacanh.domain.model.AppException) {
+                assertEquals(com.example.comnhalacanh.domain.model.AppErrorKind.RateLimited, e.error.kind)
+                assertEquals(60L, e.error.retryAfterSeconds)
+            }
+        }
+        assertEquals(user, manager.state.value.user)
+        assertEquals(1, repo.refreshCount)
+    }
+
+    @Test fun expiredAccessRestoresOfflineAccountWithoutRotatingThenRefreshesOnceWhenOnline() = runTest {
+        val repo = FakeRepository()
+        val store = MemoryStore(stored(expired = true))
+        var online = false
+        val manager = SessionManager(repo, store, networkAvailable = { online }, nowMillis = { now })
+        manager.restore()
+        assertEquals(user, manager.state.value.user)
+        assertFalse(manager.state.value.restoring)
+        assertNull(manager.accessTokenFor(user.id))
+        manager.refreshProfile()
+        assertEquals(0, repo.meCount)
+        assertEquals(0, repo.refreshCount)
+        assertEquals("old-refresh", store.value?.refreshToken)
+        assertFalse(store.value!!.refreshPending)
+        online = true
+        assertEquals("new-access", manager.accessTokenFor(user.id))
+        assertEquals(1, repo.refreshCount)
+        assertEquals("new-refresh", store.value?.refreshToken)
+    }
+
+    @Test fun offlineModeDoesNotRestorePendingRotationOrAbsolutelyExpiredSession() = runTest {
+        for (saved in listOf(stored(pending = true), StoredSession(user, "a", now - 1, "r", "2020-01-01T00:00:00Z"))) {
+            val repo = FakeRepository()
+            val store = MemoryStore(saved)
+            val manager = SessionManager(repo, store, networkAvailable = { false }, nowMillis = { now })
+            manager.restore()
+            assertNull(manager.state.value.user)
+            assertNull(store.value)
+            assertEquals(0, repo.refreshCount)
+        }
+    }
+    @Test fun notebookCannotObtainAnotherAccountsTokenOrTokenAfterLogout() = runTest {
+        val repo = FakeRepository()
+        val store = MemoryStore(stored())
+        val manager = manager(repo, store)
+        manager.restore()
+        assertEquals("old-access", manager.accessTokenFor(user.id))
+        assertNull(manager.accessTokenFor("another-user"))
+        assertEquals(0, repo.refreshCount)
+        manager.logout()
+        assertNull(manager.accessTokenFor(user.id))
+    }
     private val now = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
     private val user = AuthUser("c6a960bd-3c6e-4a93-9001-b9c056d57829", "An", "an@gmail.com", true)
     private fun tokens(access: String = "a", refresh: String = "r") = SessionTokens(access, 900, refresh, Instant.ofEpochMilli(now + 86400_000).toString())

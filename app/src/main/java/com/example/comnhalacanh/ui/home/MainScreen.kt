@@ -33,11 +33,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.GuestKitchen
+import com.example.comnhalacanh.data.auth.AppFeature
+import com.example.comnhalacanh.data.auth.FeatureAccessPolicy
 import com.example.comnhalacanh.di.AppContainer
 import com.example.comnhalacanh.di.DefaultAppContainer
 import com.example.comnhalacanh.domain.model.IngredientCatalogItem
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.ai.AiChatScreen
+import com.example.comnhalacanh.ui.ai.AiEntryRequest
+import com.example.comnhalacanh.domain.model.AppErrorKind
 import com.example.comnhalacanh.ui.ai.ChatViewModel
 import com.example.comnhalacanh.ui.components.CacheNoticeBanner
 import com.example.comnhalacanh.ui.components.InlineErrorCard
@@ -81,6 +85,10 @@ fun MainScreen(
     onStartUpdate: () -> Unit = {},
     onCancelUpdate: () -> Unit = {},
     onOpenInstallPermission: () -> Unit = {},
+    onAiSignIn: (AiEntryRequest) -> Unit = { onSignIn() },
+    aiEntryRequest: AiEntryRequest? = null,
+    onAiEntryConsumed: () -> Unit = {},
+    onAiVisibilityChanged: (AiEntryRequest?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resolvedContainer = remember(container, preferences, context) {
@@ -95,6 +103,11 @@ fun MainScreen(
     val kitchen by kitchenRepo.kitchen.collectAsStateWithLifecycle()
     val knownRecipes by resolvedContainer.recipeRepository.knownRecipes.collectAsStateWithLifecycle()
     val savedIds = kitchen.savedIds
+    val notebookSync = resolvedContainer.notebookSync
+    val notebookSyncStatus = notebookSync?.status?.collectAsStateWithLifecycle()?.value
+    val notebookLocal = notebookSync?.local?.state?.collectAsStateWithLifecycle()?.value
+    val notebookOffline = resolvedContainer.notebookOffline
+    val offlineStatus = notebookOffline?.status?.collectAsStateWithLifecycle()?.value
     val tastes = kitchen.tastes
 
     val homeViewModel: HomeViewModel = viewModel(
@@ -170,6 +183,70 @@ fun MainScreen(
     val discoverList = rememberLazyListState()
     val notebookList = rememberLazyListState()
     val profileList = rememberLazyListState()
+    var signInRequest by rememberSaveable(stateSaver = AiEntryRequest.Saver) { mutableStateOf<AiEntryRequest?>(null) }
+    val canUseAi = FeatureAccessPolicy.allows(AppFeature.AiChat, user?.id)
+
+    fun openAi(entry: AiEntryRequest) {
+        if (entry.recipeId != null) {
+            val count = entry.servings ?: kitchen.servings
+            val title = entry.recipeTitle.orEmpty()
+            val previousStarter = chatState.contextRecipeTitle?.let {
+                resources.getString(R.string.kitchen_ask, it, chatState.contextServings ?: count)
+            }
+            chatViewModel.setRecipeContext(entry.recipeId, title, count)
+            if (chatState.draft.isBlank() || chatState.draft == previousStarter) {
+                chatViewModel.editDraft(resources.getString(R.string.kitchen_ask, title, count))
+            }
+            returnToDish = true
+            selectedRecipeId = null
+            detailReturnServings = 0
+        }
+        focus.clearFocus()
+        showAi = true
+    }
+
+    fun requestAi(entry: AiEntryRequest = AiEntryRequest()) {
+        focus.clearFocus()
+        if (canUseAi) openAi(entry) else signInRequest = entry
+    }
+
+    LaunchedEffect(user?.id, aiEntryRequest) {
+        if (canUseAi && aiEntryRequest != null) {
+            openAi(aiEntryRequest)
+            onAiEntryConsumed()
+        }
+        if (!canUseAi && showAi) { chatViewModel.reset(); showAi = false }
+    }
+    LaunchedEffect(showAi, chatState.contextRecipeId, chatState.contextRecipeTitle, chatState.contextServings) {
+        onAiVisibilityChanged(if (showAi) AiEntryRequest(
+            chatState.contextRecipeId, chatState.contextRecipeTitle, chatState.contextServings,
+        ) else null)
+    }
+    val chatError = chatState.turns.lastOrNull()?.error
+    LaunchedEffect(chatError) {
+        if (chatError?.kind in setOf(AppErrorKind.Unauthenticated, AppErrorKind.Forbidden)) {
+            signInRequest = AiEntryRequest(chatState.contextRecipeId, chatState.contextRecipeTitle, chatState.contextServings)
+        }
+    }
+    signInRequest?.let { entry ->
+        AlertDialog(
+            modifier = Modifier.testTag("ai_sign_in_dialog"),
+            onDismissRequest = { signInRequest = null },
+            title = { Text(stringResource(R.string.ai_sign_in_title)) },
+            text = { Text(stringResource(R.string.ai_sign_in_body)) },
+            confirmButton = {
+                TextButton(modifier = Modifier.heightIn(min = 48.dp).testTag("ai_sign_in_confirm"), onClick = {
+                    signInRequest = null
+                    onAiSignIn(entry)
+                }) { Text(stringResource(R.string.ai_sign_in_confirm)) }
+            },
+            dismissButton = {
+                TextButton(modifier = Modifier.heightIn(min = 48.dp).testTag("ai_sign_in_dismiss"), onClick = { signInRequest = null }) {
+                    Text(stringResource(R.string.ai_sign_in_later))
+                }
+            },
+        )
+    }
 
     BackHandler(enabled = tab != MainTab.Home && !tasteEditor && !showAi && selectedRecipeId == null) {
         tab = MainTab.Home
@@ -285,18 +362,7 @@ fun MainScreen(
                 },
                 snackbarHost = undoHost,
                 onAskAi = { count, recipeTitle ->
-                    val previousStarter = chatState.contextRecipeTitle?.let { prevTitle ->
-                        val prevServings = chatState.contextServings ?: count
-                        resources.getString(R.string.kitchen_ask, prevTitle, prevServings)
-                    }
-                    returnToDish = returnToDish || !showAi
-                    chatViewModel.setRecipeContext(activeRecipeId, recipeTitle, count)
-                    if (chatState.draft.isBlank() || chatState.draft == previousStarter) {
-                        chatViewModel.editDraft(resources.getString(R.string.kitchen_ask, recipeTitle, count))
-                    }
-                    selectedRecipeId = null
-                    detailReturnServings = 0
-                    showAi = true
+                    requestAi(AiEntryRequest(activeRecipeId, recipeTitle, count))
                 },
             )
         }
@@ -349,7 +415,7 @@ fun MainScreen(
                         fridge = null
                         tab = it
                     },
-                    onOpenAi = { focus.clearFocus(); showAi = true },
+                    onOpenAi = { requestAi() },
                     aiSelected = showAi,
                 )
             }
@@ -363,8 +429,14 @@ fun MainScreen(
                         listState = aiList,
                         savedIds = savedIds,
                         onDraftChange = chatViewModel::editDraft,
-                        onSend = chatViewModel::send,
-                        onRetry = chatViewModel::retry,
+                        onSend = { prompt ->
+                            if (canUseAi) chatViewModel.send(prompt)
+                            else signInRequest = AiEntryRequest(chatState.contextRecipeId, chatState.contextRecipeTitle, chatState.contextServings)
+                        },
+                        onRetry = { id ->
+                            if (canUseAi) chatViewModel.retry(id)
+                            else signInRequest = AiEntryRequest(chatState.contextRecipeId, chatState.contextRecipeTitle, chatState.contextServings)
+                        },
                         onReset = chatViewModel::reset,
                         onSave = ::toggleSaved,
                         onOpen = { selectedRecipeId = it.id },
@@ -393,6 +465,15 @@ fun MainScreen(
                 )
             } else if (tab == MainTab.Notebook) {
                 NotebookScreen(
+                    offlineStatus = offlineStatus,
+                    onRetryOffline = { notebookOffline?.retry(); notebookViewModel.retry() },
+                    onRefreshOffline = { notebookOffline?.refresh() },
+                    syncStatus = if (notebookLocal?.storageError == true) com.example.comnhalacanh.data.notebook.NotebookSyncStatus(
+                        com.example.comnhalacanh.data.notebook.NotebookSyncPhase.Error,
+                        stringResource(R.string.notebook_sync_storage_error),
+                    ) else notebookSyncStatus,
+                    pendingCount = notebookLocal?.pending?.size ?: 0,
+                    onSync = { notebookSync?.retry() },
                     uiState = notebookState,
                     savedIds = savedIds,
                     listState = notebookList,
