@@ -129,8 +129,13 @@ class GitHubReleaseUpdaterTest {
             assertTrue(check is UpdateCheckResult.UpdateAvailable)
             val release = (check as UpdateCheckResult.UpdateAvailable).release
 
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/asset?sig=test")))
             server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(apkBytes)))
             val file = client.downloadApk(release) { _, _ -> }
+            assertEquals(3, server.requestCount)
+            assertEquals("/releases/latest", server.takeRequest().path)
+            assertEquals("/download/ComNhaLaCanh-v0.4.0.apk", server.takeRequest().path)
+            assertEquals("/asset?sig=test", server.takeRequest().path)
             assertTrue(file.isFile)
             assertEquals(apkBytes.size.toLong(), file.length())
 
