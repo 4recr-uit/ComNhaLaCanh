@@ -180,6 +180,7 @@ class KitchenLocalCache(
                         KitchenJson.decodeFromString<CachedRecipeDetailEnvelope>(exact.readText()).detail
                     }.getOrNull()
                 }
+                return null
             }
             val prefix = "${safeFileKey(id)}_"
             val anyServingFile = detailsDir.listFiles { f -> f.isFile && f.name.startsWith(prefix) }
