@@ -160,3 +160,7 @@ Kiểm thử Android với API Sổ tay thật: chuẩn bị backend local trên
 `NotebookOfflineBackendTest` cũng cần URL trên, kiểm tra tải từ Go thật rồi tạo lại storage và đổi khẩu phần bằng client không truy cập được server. `NotebookOfflineScreenTest` dùng HTTP server thử nghiệm trên máy ảo, tải/giải mã ảnh thật, tắt server rồi tìm món và đổi khẩu phần. `offline-recipes-v1.json` dùng chung với backend đối chiếu 70 trường hợp khẩu phần, gồm lượng lẻ và dữ liệu dinh dưỡng thiếu. Bản tải chỉ được tính hoàn thành khi nội dung hợp lệ và mọi ảnh được cung cấp đều tải/giải mã được; ảnh quá 10 MiB hoặc hỏng giữ trạng thái chưa hoàn tất.
 
 `GuestAccessScreenTest` kiểm tra nhắc đăng nhập ở mọi tab/chi tiết món, hủy/thất bại/thành công khi đăng nhập, phục hồi trạng thái, cỡ chữ lớn, phiên bị thu hồi và giữ riêng dữ liệu khách. `AiAccessBackendTest` dùng cùng URL test để kiểm tra 401 của khách/token sai, token được gia hạn sau offline và thu hồi phiên giữa hai tài khoản với Go/PostgreSQL thật.
+
+## Phân loại món và metadata nguồn
+
+Giữ bộ lọc Món mặn / Món canh / Món rau. Backend chuẩn hóa `category`; `sourceCategory` tùy chọn được giữ qua DTO, domain, bản tải offline và `toSummary()`. Món `other` vẫn có trong Tất cả. `RecipeCategoryBackendTest` nhận riêng `categoryTestBaseUrl`, dùng backend/DB thử nghiệm và catalog mở rộng từ `scripts/build_category_test_seed.py` ở repo backend; không dùng production.

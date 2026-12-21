@@ -30,6 +30,7 @@ data class RecipeSummary(
     val imageUrl: String? = null,
     val tags: List<String> = emptyList(),
     val source: String = "",
+    val sourceCategory: String = "",
 )
 
 @Immutable
@@ -132,6 +133,7 @@ data class RecipeDetail(
         servings = 1,
     ),
     val offlineScaling: OfflineScalingBasis? = null,
+    val sourceCategory: String = "",
 ) {
     fun toSummary(): RecipeSummary = RecipeSummary(
         id = id,
@@ -145,6 +147,7 @@ data class RecipeDetail(
         imageUrl = imageUrl,
         tags = tags,
         source = source,
+        sourceCategory = sourceCategory,
     )
 }
 
