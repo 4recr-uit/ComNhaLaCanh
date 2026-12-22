@@ -38,6 +38,7 @@ import com.example.comnhalacanh.ui.home.HomeViewModel
 import com.example.comnhalacanh.ui.notebook.NotebookViewModel
 import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.recipe.RecipeDetailViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -314,6 +315,121 @@ class ViewModelsAndRepositoriesTest {
         vm.reset()
         advanceUntilIdle()
         assertTrue(vm.uiState.value.turns.isEmpty())
+    }
+
+    @Test
+    fun chatStreamingShowsPartialTextUntilCompleteReplacesIt() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val chatRepo = object : ChatRepository {
+            override suspend fun sendMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+            ): ChatReply = error("Streaming path expected")
+
+            override suspend fun streamMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+                onText: (String) -> Unit,
+            ): ChatReply {
+                onText("Hôm ")
+                onText("Hôm nay")
+                gate.await()
+                return ChatReply(turnId = turnId, reply = "Hôm nay nấu canh chua.", recipes = emptyList())
+            }
+        }
+        val vm = ChatViewModel(chatRepo, FakeKitchenRepo())
+
+        vm.send("Hôm nay nấu gì?")
+        advanceUntilIdle()
+        val streaming = vm.uiState.value.turns.single()
+        assertEquals(ChatTurnStatus.Pending, streaming.status)
+        assertEquals("Hôm nay", streaming.replyText)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val complete = vm.uiState.value.turns.single()
+        assertEquals(ChatTurnStatus.Complete, complete.status)
+        assertEquals("Hôm nay nấu canh chua.", complete.replyText)
+    }
+
+    @Test
+    fun chatStreamingErrorClearsPartialTextAndRetryStartsEmpty() = runTest(testDispatcher) {
+        var failNext = true
+        val chatRepo = object : ChatRepository {
+            override suspend fun sendMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+            ): ChatReply = error("Streaming path expected")
+
+            override suspend fun streamMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+                onText: (String) -> Unit,
+            ): ChatReply {
+                onText("Bếp đang nấu")
+                if (failNext) {
+                    throw AppException(
+                        AppError(
+                            kind = AppErrorKind.AiServiceUnavailable,
+                            httpStatus = 503,
+                            code = "SERVICE_UNAVAILABLE",
+                            userMessage = "Bếp AI đang tạm nghỉ.",
+                            retryable = true,
+                        ),
+                    )
+                }
+                return ChatReply(turnId = turnId, reply = "Xong", recipes = emptyList())
+            }
+        }
+        val vm = ChatViewModel(chatRepo, FakeKitchenRepo())
+
+        vm.send("Hôm nay nấu gì?")
+        advanceUntilIdle()
+        val failed = vm.uiState.value.turns.single()
+        assertEquals(ChatTurnStatus.Unavailable, failed.status)
+        assertEquals("", failed.replyText)
+
+        failNext = false
+        vm.retry(failed.id)
+        advanceUntilIdle()
+        val retried = vm.uiState.value.turns.single()
+        assertEquals(ChatTurnStatus.Complete, retried.status)
+        assertEquals("Xong", retried.replyText)
+    }
+
+    @Test
+    fun chatStreamingTextFromBeforeResetIsIgnored() = runTest(testDispatcher) {
+        val callbacks = mutableListOf<(String) -> Unit>()
+        val chatRepo = object : ChatRepository {
+            override suspend fun sendMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+            ): ChatReply = error("Streaming path expected")
+
+            override suspend fun streamMessage(
+                turnId: String, message: String, recipeId: String?, servings: Int?,
+                pantry: List<PantryItem>, taste: TastePreferences, history: List<ChatHistoryMessage>,
+                onText: (String) -> Unit,
+            ): ChatReply {
+                callbacks += onText
+                CompletableDeferred<Unit>().await() // never answers; only reset/cancel ends it
+                error("unreachable")
+            }
+        }
+        val vm = ChatViewModel(chatRepo, FakeKitchenRepo())
+
+        vm.send("Câu hỏi cũ")
+        advanceUntilIdle()
+        vm.reset()
+        advanceUntilIdle()
+        vm.send("Câu hỏi mới")
+        advanceUntilIdle()
+
+        callbacks.first().invoke("late text from the old request")
+        advanceUntilIdle()
+        val turn = vm.uiState.value.turns.single()
+        assertEquals(ChatTurnStatus.Pending, turn.status)
+        assertEquals("", turn.replyText)
     }
 
     @Test

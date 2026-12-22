@@ -95,7 +95,19 @@ object ApiErrorParser {
         val status = ex.code()
         val retryAfter = ex.response()?.headers()?.get("Retry-After")?.trim()?.toLongOrNull()
         val rawBody = readErrorBodySafely(ex)
-        val envelope = parseEnvelopeOrNull(rawBody)
+        return mapFailure(status, retryAfter, parseEnvelopeOrNull(rawBody), isChatEndpoint)
+    }
+
+    /** Maps an `error` event of a chat stream to the same AppError as the equivalent HTTP status. */
+    fun parseStreamError(envelope: ApiErrorEnvelopeDto, isChatEndpoint: Boolean): AppError =
+        mapFailure(statusForErrorCode(envelope.error.code), retryAfter = null, envelope = envelope, isChatEndpoint = isChatEndpoint)
+
+    private fun mapFailure(
+        status: Int,
+        retryAfter: Long?,
+        envelope: ApiErrorEnvelopeDto?,
+        isChatEndpoint: Boolean,
+    ): AppError {
         val code = envelope?.error?.code?.takeIf { it.isNotBlank() } ?: defaultCodeForStatus(status)
         val serverMsg = envelope?.error?.message?.trim().orEmpty()
         val fieldErrors = envelope?.error?.fieldErrors.orEmpty()
@@ -194,6 +206,17 @@ object ApiErrorParser {
     private fun looksLikeHtml(text: String): Boolean {
         val lower = text.trimStart().lowercase()
         return lower.startsWith("<") || "<html" in lower || "<!doctype" in lower
+    }
+
+    private fun statusForErrorCode(code: String): Int = when (code) {
+        "INVALID_INPUT" -> 400
+        "UNAUTHENTICATED" -> 401
+        "FORBIDDEN" -> 403
+        "NOT_FOUND" -> 404
+        "RATE_LIMITED" -> 429
+        "SERVICE_UNAVAILABLE" -> 503
+        "TIMEOUT" -> 504
+        else -> 500
     }
 
     private fun defaultCodeForStatus(status: Int): String = when (status) {

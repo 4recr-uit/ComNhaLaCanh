@@ -130,6 +130,7 @@ class ChatViewModel(
         val updatedTurn = target.copy(
             turnId = newTurnId,
             status = ChatTurnStatus.Pending,
+            replyText = "",
             error = null,
         )
         val history = buildHistory(current.turns.dropLast(1))
@@ -176,7 +177,7 @@ class ChatViewModel(
         activeJob = viewModelScope.launch {
             val kitchen = kitchenRepository.kitchen.value
             try {
-                val reply = chatRepository.sendMessage(
+                val reply = chatRepository.streamMessage(
                     turnId = turnId,
                     message = prompt,
                     recipeId = recipeId,
@@ -184,6 +185,7 @@ class ChatViewModel(
                     pantry = kitchen.items,
                     taste = kitchen.tastes,
                     history = history,
+                    onText = { text -> applyStreamTextIfCurrent(sessionId, turnId, text) },
                 )
                 applyReplyIfCurrent(sessionId, turnId, reply)
             } catch (ce: CancellationException) {
@@ -191,6 +193,16 @@ class ChatViewModel(
             } catch (e: AppException) {
                 applyErrorIfCurrent(sessionId, turnId, e.error)
             }
+        }
+    }
+
+    /** Shows partial text on the still-Pending turn; may run on a background thread (StateFlow.update is safe). */
+    private fun applyStreamTextIfCurrent(sessionId: Long, turnId: String, text: String) {
+        _uiState.update { state ->
+            if (state.sessionId != sessionId) return@update state
+            val index = state.turns.indexOfFirst { it.turnId == turnId && it.status == ChatTurnStatus.Pending }
+            if (index < 0) return@update state
+            state.copy(turns = state.turns.toMutableList().apply { set(index, state.turns[index].copy(replyText = text)) })
         }
     }
 
@@ -226,6 +238,7 @@ class ChatViewModel(
             if (index < 0) return@update state
             val updated = state.turns[index].copy(
                 status = ChatTurnStatus.Unavailable,
+                replyText = "",
                 error = error,
             )
             state.copy(turns = state.turns.toMutableList().apply { set(index, updated) })

@@ -5,10 +5,12 @@ import com.example.comnhalacanh.domain.model.*
 import com.example.comnhalacanh.data.remote.dto.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.*
 import org.junit.Test
+import retrofit2.Call
 import java.util.concurrent.TimeUnit
 
 class ChatAccessTest {
@@ -84,6 +86,7 @@ class ChatAccessTest {
         var calls = 0
         val api = object : ChatApi {
             override suspend fun sendChat(request: ChatRequestDto, authorization: String): ChatResponseDto { calls++; error("Must not call HTTP") }
+            override fun streamChat(request: ChatRequestDto, authorization: String): Call<ResponseBody> { calls++; error("Must not call HTTP") }
         }
         val repo = DefaultChatRepository(api, accessToken = { throw AppException(AppError(
             AppErrorKind.Offline, code = "OFFLINE", userMessage = "Offline", isOffline = true,
@@ -97,6 +100,7 @@ class ChatAccessTest {
         var calls = 0
         val api = object : ChatApi {
             override suspend fun sendChat(request: ChatRequestDto, authorization: String): ChatResponseDto { calls++; error("Must not call HTTP") }
+            override fun streamChat(request: ChatRequestDto, authorization: String): Call<ResponseBody> { calls++; error("Must not call HTTP") }
         }
         val repo = DefaultChatRepository(api, accessToken = { active = false; "old-token" }, activeAccount = { active })
         failure(AppErrorKind.Unauthenticated) { repo.sendMessage("t", "question") }
@@ -112,6 +116,7 @@ class ChatAccessTest {
                 started.complete(Unit)
                 return response.await()
             }
+            override fun streamChat(request: ChatRequestDto, authorization: String): Call<ResponseBody> = error("Not used")
         }
         val repo = DefaultChatRepository(api, accessToken = { "token-a" }, activeAccount = { active })
         val result = async { failure(AppErrorKind.Unauthenticated) { repo.sendMessage("t", "question") } }
@@ -129,6 +134,7 @@ class ChatAccessTest {
                 started.complete(Unit)
                 return withContext(NonCancellable) { response.await() }
             }
+            override fun streamChat(request: ChatRequestDto, authorization: String): Call<ResponseBody> = error("Not used")
         }
         val repo = DefaultChatRepository(api, accessToken = { "token-a" })
         var delivered = false
