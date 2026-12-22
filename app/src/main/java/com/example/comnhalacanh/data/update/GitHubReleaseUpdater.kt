@@ -185,12 +185,9 @@ class GitHubUpdateClient(
         withContext(Dispatchers.IO) {
             val now = clockMs()
             val cachedJson = preferences?.getString(KEY_CACHED_JSON, null)
-            val lastCheck = preferences?.getLong(KEY_LAST_CHECK_AT, 0L) ?: 0L
-            if (!force && cachedJson != null && (now - lastCheck) in 0L until AUTO_CHECK_INTERVAL_MS) {
-                return@withContext evaluateJson(cachedJson, installedVersionCode)
-            }
-
-            val etag = preferences?.getString(KEY_ETAG, null)?.takeIf { cachedJson != null }
+            val hasValidCache = cachedJson != null &&
+                ReleaseParser.parseRelease(cachedJson, allowTestHttp = allowTestHttp) != null
+            val etag = preferences?.getString(KEY_ETAG, null)?.takeIf { hasValidCache }
             val request = Request.Builder()
                 .url(latestReleaseUrl)
                 .header("Accept", "application/vnd.github+json")
@@ -363,7 +360,6 @@ class GitHubUpdateClient(
     companion object {
         const val PREFS_NAME = "app_update_prefs"
         const val DEFAULT_LATEST_RELEASE_URL = "https://api.github.com/repos/4recr-uit/ComNhaLaCanh/releases/latest"
-        private const val AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
         private const val SNOOZE_DURATION_MS = 24L * 60L * 60L * 1000L
         private const val KEY_ETAG = "latest_etag"
         private const val KEY_CACHED_JSON = "latest_release_json"

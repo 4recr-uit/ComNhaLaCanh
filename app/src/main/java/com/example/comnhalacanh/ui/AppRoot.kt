@@ -1,5 +1,8 @@
 package com.example.comnhalacanh.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -49,17 +52,27 @@ fun AppRoot(
     accountContainerFactory: ((String) -> AppContainer)? = null,
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val currentAutoCheckUpdates by rememberUpdatedState(autoCheckUpdates)
     val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext, sessionManager))
     val updater: AppUpdateViewModel = viewModel(factory = AppUpdateViewModel.Factory(context.applicationContext))
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, auth, updater) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) auth.setForeground(true)
+            if (event == Lifecycle.Event.ON_START) {
+                auth.setForeground(true)
+                if (currentAutoCheckUpdates) updater.checkOnStartup()
+            }
             if (event == Lifecycle.Event.ON_RESUME) updater.onHostResume()
-            if (event == Lifecycle.Event.ON_STOP) auth.setForeground(false)
+            if (event == Lifecycle.Event.ON_STOP) {
+                auth.setForeground(false)
+                updater.onAppBackground(isChangingConfigurations = activity?.isChangingConfigurations == true)
+            }
         }
         lifecycle.addObserver(observer)
-        auth.setForeground(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        val isStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        auth.setForeground(isStarted)
+        if (isStarted && currentAutoCheckUpdates) updater.checkOnStartup()
         onDispose { lifecycle.removeObserver(observer); auth.setForeground(false) }
     }
     val session by auth.state.collectAsStateWithLifecycle()
@@ -112,7 +125,9 @@ fun AppRoot(
         }
     }
     LaunchedEffect(autoCheckUpdates) {
-        if (autoCheckUpdates) updater.checkOnStartup()
+        if (autoCheckUpdates && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            updater.checkOnStartup()
+        }
     }
     if (updateState.showDialog && updateState.availableRelease != null) {
         AppUpdateDialog(
@@ -162,4 +177,10 @@ fun AppRoot(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
