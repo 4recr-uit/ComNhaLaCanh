@@ -128,8 +128,23 @@ internal object LocalRecipeSearchMatcher {
 
     private fun deduplicate(tokens: List<SearchToken>): List<SearchToken> {
         if (tokens.size <= 1) return tokens
-        val seen = HashSet<String>(tokens.size)
-        return tokens.filter { seen.add(it.raw) }
+        val seen = HashSet<Pair<String, Boolean>>(tokens.size)
+        val out = ArrayList<SearchToken>(tokens.size)
+        for (i in tokens.indices) {
+            val t = tokens[i]
+            if (t.folded == "khong" && i + 1 < tokens.size) {
+                val nextKey = tokens[i + 1].raw to true
+                if (nextKey in seen) continue
+                out.add(t)
+                continue
+            }
+            val negated = i > 0 && tokens[i - 1].folded == "khong"
+            val key = t.raw to negated
+            if (seen.add(key)) {
+                out.add(t)
+            }
+        }
+        return out
     }
 
     private fun isDirectlyNegated(targetTokens: List<SearchToken>, idx: Int): Boolean =
@@ -148,15 +163,26 @@ internal object LocalRecipeSearchMatcher {
         ti: Int = -1,
     ): Pair<Boolean, Boolean> {
         // Direct negation guard: a target token immediately preceded by "không"
-        // cannot satisfy a query token unless the query itself negates that token.
-        if (ti >= 0 && isDirectlyNegated(targetTokens, ti) && !isQueryTokenNegated(queryTokens, qi)) {
+        // must match a query token immediately preceded by "không"/"khong", and vice versa.
+        if (ti >= 0 && isDirectlyNegated(targetTokens, ti) != isQueryTokenNegated(queryTokens, qi)) {
             return false to false
         }
         if (query.hasAccent) return (target.raw == query.raw) to (target.raw == query.raw)
         // When the query contains unaccented "kho qua" adjacently, never let "qua"
-        // match accented "quả"/"quà"/etc. so "kho qua" never pairs "kho" with "quả".
+        // match accented "quả"/"quà"/etc., and exclude temporal "kho qua đêm" unless
+        // the query itself carries accents or "dem".
         if (query.raw == "qua" && qi > 0 && qi < queryTokens.size && queryTokens[qi - 1].raw == "kho") {
-            return if (target.raw == "qua") true to true else false to false
+            if (target.raw == "qua") {
+                val queryIsOvernight = qi + 1 < queryTokens.size && queryTokens[qi + 1].folded == "dem"
+                if (queryTokens.none { it.hasAccent } && !queryIsOvernight &&
+                    ti > 0 && ti + 1 < targetTokens.size &&
+                    targetTokens[ti - 1].raw == "kho" && targetTokens[ti + 1].folded == "dem"
+                ) {
+                    return false to false
+                }
+                return true to true
+            }
+            return false to false
         }
         if (query.raw == "kho") {
             if (target.raw == "kho") return true to true
@@ -173,10 +199,22 @@ internal object LocalRecipeSearchMatcher {
                     return if (ok) true to false else false to false
                 }
                 if (target.raw == "khô") {
-                    if (qi == 0 && ti == 0 && queryTokens.size >= 2 && targetTokens.size >= 2) {
+                    if (queryTokens.any { it.hasAccent } || targetTokens.isEmpty() || qi < 0 || ti < 0) {
+                        return false to false
+                    }
+                    if (qi + 1 < queryTokens.size && ti + 1 < targetTokens.size &&
+                        targetTokens[ti + 1].folded == queryTokens[qi + 1].folded
+                    ) {
                         return true to false
                     }
-                    if (queryTokens.size >= 3 && targetTokens.size == queryTokens.size) {
+                    if (queryTokens.size >= 3 && qi > 0 && ti > 0 &&
+                        targetTokens[ti - 1].folded == queryTokens[qi - 1].folded
+                    ) {
+                        return true to false
+                    }
+                    if (queryTokens.size >= 3 && qi == 0 && ti > 0 &&
+                        targetTokens[ti - 1].folded == queryTokens[1].folded
+                    ) {
                         return true to false
                     }
                     return false to false
@@ -423,18 +461,13 @@ internal object LocalRecipeSearchMatcher {
             return RecipePage(items = emptyList(), total = 0)
         }
 
-        // Primary pass evaluates strict tokens and high-confidence position/phrase-contextual
-        // matches together so an unordered strict match cannot hide a stronger phrase match
-        // (e.g. "Khô gà lá chanh" vs "Gà kho lá chanh", "Khổ qua hầm chay" vs "Vịt kho khổ qua").
+        // Single unified pass: contextual phrase, accent, and negation rules are already
+        // enforced in runPass, so repeating the identical scan when empty was redundant.
         val (primaryItems, primaryScope, primaryStage) = runPass(details, queryTokens, scope, allowContextualPhrase = true, stagePrefix = "strict")
         if (primaryItems.isNotEmpty()) {
             return RecipePage(items = primaryItems, total = primaryItems.size, matchedScope = primaryScope, matchStage = primaryStage)
         }
-        if (queryTokens.any { it.hasAccent }) {
-            return RecipePage(items = emptyList(), total = 0)
-        }
-        val (relaxedItems, relaxedScope, relaxedStage) = runPass(details, queryTokens, scope, allowContextualPhrase = true, stagePrefix = "relaxed")
-        return RecipePage(items = relaxedItems, total = relaxedItems.size, matchedScope = relaxedScope, matchStage = relaxedStage)
+        return RecipePage(items = emptyList(), total = 0)
     }
 
     /**
