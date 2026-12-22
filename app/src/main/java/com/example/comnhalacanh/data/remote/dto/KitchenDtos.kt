@@ -39,6 +39,7 @@ data class RecipeSummaryDto(
     val imageUrl: String? = null,
     val tags: List<String> = emptyList(),
     val source: String = "",
+    val sourceCategory: String = "",
 )
 
 @Serializable
@@ -123,6 +124,7 @@ data class RecipeDetailDto(
     val tips: List<String> = emptyList(),
     val nutrition: NutritionEstimateDto = NutritionEstimateDto(),
     val offlineScaling: OfflineScalingBasisDto? = null,
+    val sourceCategory: String = "",
 )
 
 @Serializable
