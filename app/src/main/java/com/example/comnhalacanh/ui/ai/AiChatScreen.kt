@@ -94,12 +94,6 @@ fun AiChatScreen(
                 modifier = Modifier.testTag("ai_new"),
             ) { Icon(painterResource(R.drawable.ic_new_chat), stringResource(R.string.ai_new)) }
         }
-        Text(
-            stringResource(R.string.ai_demo_badge),
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("ai_demo_badge"),
-        )
         Surface(color = OrganicOlive, modifier = Modifier.fillMaxWidth()) {
             Text(
                 stringResource(R.string.ai_demo_badge),
