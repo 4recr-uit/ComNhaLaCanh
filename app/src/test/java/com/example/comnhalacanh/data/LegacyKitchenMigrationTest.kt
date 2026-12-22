@@ -1,6 +1,7 @@
 package com.example.comnhalacanh.data
 
 import android.content.SharedPreferences
+import com.example.comnhalacanh.data.repository.DefaultKitchenRepository
 import com.example.comnhalacanh.ui.fridge.PantryItem
 import com.example.comnhalacanh.ui.profile.TastePreferences
 import org.junit.Assert.*
@@ -139,5 +140,20 @@ class LegacyKitchenMigrationTest {
         val encoded = LegacyKitchenMigrator.encodeV2Json(original)
         val restored = GuestKitchen.decode(encoded)
         assertEquals(original, restored)
+    }
+
+    @Test
+    fun migrateToCanonicalIdsIsPersistedAndReloadedByNewRepository() {
+        val prefs = InMemorySharedPreferences()
+        DefaultKitchenRepository(prefs).apply {
+            updateItems(listOf(PantryItem("thit-ba-chi", 300.0, "g"), PantryItem("trung-ga", null, "qua")))
+            migrateToCanonicalIds()
+        }
+        val reloaded = DefaultKitchenRepository(prefs)
+        assertEquals(
+            listOf("ing-a072a0284dae", "ing-7018987212d6"),
+            reloaded.kitchen.value.items.map { it.ingredientId },
+        )
+        assertEquals(300.0, reloaded.kitchen.value.items.first().quantity!!, 0.001)
     }
 }

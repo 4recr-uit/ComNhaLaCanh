@@ -1,6 +1,7 @@
 package com.example.comnhalacanh.data.repository
 
 import android.content.SharedPreferences
+import com.example.comnhalacanh.data.CanonicalIngredientIds
 import com.example.comnhalacanh.data.GuestKitchen
 import com.example.comnhalacanh.data.LegacyKitchenMigrator
 import com.example.comnhalacanh.data.notebook.NotebookLocalStore
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.update
 interface KitchenRepository {
     val kitchen: StateFlow<GuestKitchen>
     fun updateItems(items: List<PantryItem>)
+    fun migrateToCanonicalIds()
     fun upsertItem(item: PantryItem)
     fun removeItem(ingredientId: String)
     fun updateServings(servings: Int)
@@ -45,6 +47,12 @@ class DefaultKitchenRepository(
     override fun updateItems(items: List<PantryItem>) {
         val normalized = items.mapNotNull(LegacyKitchenMigrator::normalizePantryItem)
         updateAndPersist { it.copy(items = normalized) }
+    }
+
+    override fun migrateToCanonicalIds() {
+        val current = _kitchen.value.items
+        if (CanonicalIngredientIds.migrate(current) == current) return
+        updateAndPersist { it.copy(items = CanonicalIngredientIds.migrate(it.items)) }
     }
 
     override fun upsertItem(item: PantryItem) {

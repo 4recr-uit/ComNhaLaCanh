@@ -50,6 +50,27 @@ class KitchenFlowTest {
         }
     }
 
+    @Test fun homeSuggestionsReturnHomeOnBackAndEditOpensFridge() {
+        val store = context.getSharedPreferences("kitchen_home_suggest_test", Context.MODE_PRIVATE)
+        try {
+            GuestKitchen(items = listOf(PantryItem("trung-ga", 2.0, "qua"))).persist(store)
+            compose.setContent {
+                ComNhaLaCanhTheme {
+                    MainScreen(preferences = store, container = FakeTestContainer(preferences = store))
+                }
+            }
+            compose.onNodeWithTag("home_suggest").performClick()
+            compose.onNodeWithTag("suggestions_back").performClick()
+            compose.onNodeWithTag("main_list").assertIsDisplayed()
+
+            compose.onNodeWithTag("home_suggest").performClick()
+            compose.onNodeWithTag("edit_fridge").performClick()
+            compose.onNodeWithTag("fridge_screen").assertIsDisplayed()
+        } finally {
+            context.deleteSharedPreferences("kitchen_home_suggest_test")
+        }
+    }
+
     @Test fun guestStorageRoundTripsAndContextRespectsPortionsAndAvoidedIngredients() {
         val store = context.getSharedPreferences("kitchen_test", Context.MODE_PRIVATE)
         val sample = GuestKitchen(

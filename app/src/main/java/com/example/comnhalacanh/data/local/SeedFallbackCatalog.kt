@@ -44,4 +44,15 @@ object SeedFallbackCatalog {
         "rau-ngot",
         "hanh-la",
     )
+
+    val basicSeasoningIds: List<String> = listOf(
+        "nuoc-mam",
+        "muoi",
+        "duong",
+        "dau-an",
+        "tieu",
+        "toi",
+        "hanh-tim",
+        "hanh-la",
+    )
 }
