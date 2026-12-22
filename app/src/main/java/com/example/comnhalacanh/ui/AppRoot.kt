@@ -52,6 +52,8 @@ fun AppRoot(
     accountContainerFactory: ((String) -> AppContainer)? = null,
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val currentAutoCheckUpdates by rememberUpdatedState(autoCheckUpdates)
     val auth: AuthViewModel = viewModel(factory = AuthViewModel.Factory(context.applicationContext, sessionManager))
     val updater: AppUpdateViewModel = viewModel(factory = AppUpdateViewModel.Factory(context.applicationContext))
     val lifecycle = LocalLifecycleOwner.current.lifecycle
