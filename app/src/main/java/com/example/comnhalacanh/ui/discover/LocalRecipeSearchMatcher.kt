@@ -132,27 +132,43 @@ internal object LocalRecipeSearchMatcher {
         return tokens.filter { seen.add(it.raw) }
     }
 
+    private fun isDirectlyNegated(targetTokens: List<SearchToken>, idx: Int): Boolean =
+        idx > 0 && idx < targetTokens.size && targetTokens[idx - 1].raw == "không"
+
+    private fun isQueryTokenNegated(queryTokens: List<SearchToken>, idx: Int): Boolean =
+        idx > 0 && idx < queryTokens.size && queryTokens[idx - 1].folded == "khong"
+
     private fun matchToken(
         query: SearchToken,
         target: SearchToken,
-        strictKho: Boolean,
+        allowContextualPhrase: Boolean,
         queryTokens: List<SearchToken> = emptyList(),
         targetTokens: List<SearchToken> = emptyList(),
         qi: Int = -1,
         ti: Int = -1,
     ): Pair<Boolean, Boolean> {
+        // Direct negation guard: a target token immediately preceded by "không"
+        // cannot satisfy a query token unless the query itself negates that token.
+        if (ti >= 0 && isDirectlyNegated(targetTokens, ti) && !isQueryTokenNegated(queryTokens, qi)) {
+            return false to false
+        }
         if (query.hasAccent) return (target.raw == query.raw) to (target.raw == query.raw)
+        // When the query contains unaccented "kho qua" adjacently, never let "qua"
+        // match accented "quả"/"quà"/etc. so "kho qua" never pairs "kho" with "quả".
+        if (query.raw == "qua" && qi > 0 && qi < queryTokens.size && queryTokens[qi - 1].raw == "kho") {
+            return if (target.raw == "qua") true to true else false to false
+        }
         if (query.raw == "kho") {
             if (target.raw == "kho") return true to true
-            if (!strictKho) {
+            if (allowContextualPhrase) {
                 if (target.raw == "khổ") {
                     if (qi >= 0 && ti >= 0 && targetTokens.isNotEmpty()) {
-                        val ok = qi + 1 < queryTokens.size && queryTokens[qi + 1].folded == "qua" &&
-                            ti + 1 < targetTokens.size && targetTokens[ti + 1].folded == "qua"
+                        val ok = qi + 1 < queryTokens.size && queryTokens[qi + 1].raw == "qua" &&
+                            ti + 1 < targetTokens.size && targetTokens[ti + 1].raw == "qua"
                         return if (ok) true to false else false to false
                     }
                     val ok = (0 until queryTokens.size - 1).any { i ->
-                        queryTokens[i].raw == "kho" && queryTokens[i + 1].folded == "qua"
+                        queryTokens[i].raw == "kho" && queryTokens[i + 1].raw == "qua"
                     }
                     return if (ok) true to false else false to false
                 }
@@ -179,14 +195,14 @@ internal object LocalRecipeSearchMatcher {
         else -> 4
     }
 
-    private fun contextPenalty(queryTokens: List<SearchToken>, targetTokens: List<SearchToken>, strictKho: Boolean): Int {
+    private fun contextPenalty(queryTokens: List<SearchToken>, targetTokens: List<SearchToken>, allowContextualPhrase: Boolean): Int {
         if (queryTokens.size < 2 || queryTokens.any { it.hasAccent }) return 0
         val foldedSet = queryTokens.map { it.folded }.toSet()
         var penalty = 0
         for ((qi, qt) in queryTokens.withIndex()) {
             val preferred = culinaryHints[qt.folded]?.firstOrNull { it.partnerFolded in foldedSet }?.preferredRaw ?: continue
             val hit = targetTokens.withIndex().any { (ti, tt) ->
-                val (m, _) = matchToken(qt, tt, strictKho, queryTokens, targetTokens, qi, ti)
+                val (m, _) = matchToken(qt, tt, allowContextualPhrase, queryTokens, targetTokens, qi, ti)
                 m && tt.raw in preferred
             }
             if (!hit) penalty++
@@ -194,7 +210,7 @@ internal object LocalRecipeSearchMatcher {
         return penalty
     }
 
-    private fun matchSequence(queryTokens: List<SearchToken>, targetTokens: List<SearchToken>, strictKho: Boolean): SeqMatch? {
+    private fun matchSequence(queryTokens: List<SearchToken>, targetTokens: List<SearchToken>, allowContextualPhrase: Boolean): SeqMatch? {
         val qn = queryTokens.size
         val tn = targetTokens.size
         if (qn == 0 || tn < qn) return null
@@ -202,7 +218,7 @@ internal object LocalRecipeSearchMatcher {
         val cands = Array(qn) { qi ->
             val list = ArrayList<Pair<Int, Boolean>>()
             for (ti in 0 until tn) {
-                val (m, exact) = matchToken(queryTokens[qi], targetTokens[ti], strictKho, queryTokens, targetTokens, qi, ti)
+                val (m, exact) = matchToken(queryTokens[qi], targetTokens[ti], allowContextualPhrase, queryTokens, targetTokens, qi, ti)
                 if (m) list.add(ti to exact)
             }
             if (list.isEmpty()) return null
@@ -216,7 +232,7 @@ internal object LocalRecipeSearchMatcher {
             var penalty = 0
             var ok = true
             for (qi in 0 until qn) {
-                val (m, exact) = matchToken(queryTokens[qi], targetTokens[start + qi], strictKho, queryTokens, targetTokens, qi, start + qi)
+                val (m, exact) = matchToken(queryTokens[qi], targetTokens[start + qi], allowContextualPhrase, queryTokens, targetTokens, qi, start + qi)
                 if (!m) {
                     ok = false
                     break
@@ -283,18 +299,19 @@ internal object LocalRecipeSearchMatcher {
         details: List<RecipeDetail>,
         queryTokens: List<SearchToken>,
         scope: RecipeSearchScope,
-        strictKho: Boolean,
+        allowContextualPhrase: Boolean,
+        stagePrefix: String,
     ): Triple<List<RecipeSummary>, String?, String?> {
         if (scope == RecipeSearchScope.Title || scope == RecipeSearchScope.Auto) {
             val titleMatches = ArrayList<Pair<RecipeSummary, RankKey>>()
             details.forEachIndexed { idx, detail ->
                 val titleTokens = tokenize(detail.title)
-                val m = matchSequence(queryTokens, titleTokens, strictKho) ?: return@forEachIndexed
+                val m = matchSequence(queryTokens, titleTokens, allowContextualPhrase) ?: return@forEachIndexed
                 val rank = RankKey(
                     scope = RecipeSearchScope.Title.apiValue,
                     matchKind = 0,
                     tier = m.tier,
-                    contextPenalty = contextPenalty(queryTokens, titleTokens, strictKho),
+                    contextPenalty = contextPenalty(queryTokens, titleTokens, allowContextualPhrase),
                     accentPenalty = m.accentPenalty,
                     rolePriority = 0,
                     spanGap = m.spanGap,
@@ -310,7 +327,7 @@ internal object LocalRecipeSearchMatcher {
                 return Triple(
                     sorted,
                     if (sorted.isNotEmpty()) RecipeSearchScope.Title.apiValue else null,
-                    if (sorted.isNotEmpty()) (if (strictKho) "strict_title" else "relaxed_title") else null,
+                    if (sorted.isNotEmpty()) "${stagePrefix}_title" else null,
                 )
             }
         }
@@ -321,12 +338,12 @@ internal object LocalRecipeSearchMatcher {
             val terms = detail.ingredients.map { tokenize(it.displayName) to rolePriority(it.role) }.filter { it.first.isNotEmpty() }
             var best: RankKey? = null
             for ((tokens, rp) in terms) {
-                val m = matchSequence(queryTokens, tokens, strictKho) ?: continue
+                val m = matchSequence(queryTokens, tokens, allowContextualPhrase) ?: continue
                 val cand = RankKey(
                     scope = RecipeSearchScope.Ingredient.apiValue,
                     matchKind = 0,
                     tier = m.tier,
-                    contextPenalty = contextPenalty(queryTokens, tokens, strictKho),
+                    contextPenalty = contextPenalty(queryTokens, tokens, allowContextualPhrase),
                     accentPenalty = m.accentPenalty,
                     rolePriority = rp,
                     spanGap = m.spanGap,
@@ -347,7 +364,7 @@ internal object LocalRecipeSearchMatcher {
                     var bestR = 4
                     for ((tokens, rp) in terms) {
                         for ((ti, tt) in tokens.withIndex()) {
-                            val (m, exact) = matchToken(qt, tt, strictKho, queryTokens, tokens, qi, ti)
+                            val (m, exact) = matchToken(qt, tt, allowContextualPhrase, queryTokens, tokens, qi, ti)
                             if (!m) continue
                             val p = if (exact) 0 else 1
                             if (!found || p < bestP || (p == bestP && rp < bestR)) {
@@ -388,7 +405,7 @@ internal object LocalRecipeSearchMatcher {
         return Triple(
             sorted,
             if (sorted.isNotEmpty()) RecipeSearchScope.Ingredient.apiValue else null,
-            if (sorted.isNotEmpty()) (if (strictKho) "strict_ingredient" else "relaxed_ingredient") else null,
+            if (sorted.isNotEmpty()) "${stagePrefix}_ingredient" else null,
         )
     }
 
@@ -406,14 +423,17 @@ internal object LocalRecipeSearchMatcher {
             return RecipePage(items = emptyList(), total = 0)
         }
 
-        val (strictItems, strictScope, strictStage) = runPass(details, queryTokens, scope, strictKho = true)
-        if (strictItems.isNotEmpty()) {
-            return RecipePage(items = strictItems, total = strictItems.size, matchedScope = strictScope, matchStage = strictStage)
+        // Primary pass evaluates strict tokens and high-confidence position/phrase-contextual
+        // matches together so an unordered strict match cannot hide a stronger phrase match
+        // (e.g. "Khô gà lá chanh" vs "Gà kho lá chanh", "Khổ qua hầm chay" vs "Vịt kho khổ qua").
+        val (primaryItems, primaryScope, primaryStage) = runPass(details, queryTokens, scope, allowContextualPhrase = true, stagePrefix = "strict")
+        if (primaryItems.isNotEmpty()) {
+            return RecipePage(items = primaryItems, total = primaryItems.size, matchedScope = primaryScope, matchStage = primaryStage)
         }
         if (queryTokens.any { it.hasAccent }) {
             return RecipePage(items = emptyList(), total = 0)
         }
-        val (relaxedItems, relaxedScope, relaxedStage) = runPass(details, queryTokens, scope, strictKho = false)
+        val (relaxedItems, relaxedScope, relaxedStage) = runPass(details, queryTokens, scope, allowContextualPhrase = true, stagePrefix = "relaxed")
         return RecipePage(items = relaxedItems, total = relaxedItems.size, matchedScope = relaxedScope, matchStage = relaxedStage)
     }
 
