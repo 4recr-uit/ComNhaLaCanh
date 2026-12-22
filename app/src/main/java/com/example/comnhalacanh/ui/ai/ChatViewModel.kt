@@ -44,6 +44,8 @@ data class ChatUiState(
     val contextRecipeTitle: String? = null,
     val contextServings: Int? = null,
     val sessionId: Long = 0L,
+    val historyStartIndex: Int = 0,
+    val contextVersion: Long = 0L,
 ) {
     val pending: ChatTurn? get() = turns.lastOrNull()?.takeIf { it.status == ChatTurnStatus.Pending }
     val full: Boolean get() = turns.size >= MAX_TURNS
@@ -71,21 +73,43 @@ class ChatViewModel(
     }
 
     fun setRecipeContext(recipeId: String?, recipeTitle: String?, servings: Int?) {
-        _uiState.update {
-            it.copy(
-                contextRecipeId = recipeId,
-                contextRecipeTitle = recipeTitle,
-                contextServings = servings,
+        val cleanId = recipeId?.trim()?.takeIf { it.isNotBlank() }
+        _uiState.update { state ->
+            val isDifferentRecipe = state.contextRecipeId != cleanId
+            state.copy(
+                contextRecipeId = cleanId,
+                contextRecipeTitle = cleanId?.let { recipeTitle?.takeIf(String::isNotBlank) ?: it },
+                contextServings = cleanId?.let { servings?.coerceIn(1, 50) },
+                historyStartIndex = if (isDifferentRecipe) state.turns.size else state.historyStartIndex,
+                contextVersion = state.contextVersion + 1L,
+            )
+        }
+    }
+
+    fun selectRecipeCard(recipe: RecipeSummary) {
+        val cleanId = recipe.id.trim()
+        if (cleanId.isBlank()) return
+        _uiState.update { state ->
+            val isDifferentRecipe = state.contextRecipeId != cleanId
+            val nextServings = state.contextServings ?: kitchenRepository.kitchen.value.servings
+            state.copy(
+                contextRecipeId = cleanId,
+                contextRecipeTitle = recipe.title.ifBlank { cleanId },
+                contextServings = nextServings,
+                historyStartIndex = if (isDifferentRecipe) state.turns.size else state.historyStartIndex,
+                contextVersion = state.contextVersion + 1L,
             )
         }
     }
 
     fun clearRecipeContext() {
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            state.copy(
                 contextRecipeId = null,
                 contextRecipeTitle = null,
                 contextServings = null,
+                historyStartIndex = state.turns.size,
+                contextVersion = state.contextVersion + 1L,
             )
         }
     }
@@ -102,8 +126,9 @@ class ChatViewModel(
             prompt = cleanPrompt,
             status = ChatTurnStatus.Pending,
         )
-        val history = buildHistory(current.turns)
+        val history = buildHistory(current.turns, current.historyStartIndex)
         val sessionId = current.sessionId
+        val contextVersion = current.contextVersion
 
         _uiState.update {
             it.copy(
@@ -114,6 +139,7 @@ class ChatViewModel(
 
         launchChatRequest(
             sessionId = sessionId,
+            requestContextVersion = contextVersion,
             turnId = turnId,
             prompt = cleanPrompt,
             recipeId = current.contextRecipeId,
@@ -133,8 +159,9 @@ class ChatViewModel(
             replyText = "",
             error = null,
         )
-        val history = buildHistory(current.turns.dropLast(1))
+        val history = buildHistory(current.turns.dropLast(1), current.historyStartIndex)
         val sessionId = current.sessionId
+        val contextVersion = current.contextVersion
 
         _uiState.update {
             it.copy(turns = it.turns.dropLast(1) + updatedTurn)
@@ -142,6 +169,7 @@ class ChatViewModel(
 
         launchChatRequest(
             sessionId = sessionId,
+            requestContextVersion = contextVersion,
             turnId = newTurnId,
             prompt = target.prompt,
             recipeId = current.contextRecipeId,
@@ -161,12 +189,15 @@ class ChatViewModel(
                 contextRecipeTitle = null,
                 contextServings = null,
                 sessionId = it.sessionId + 1L,
+                historyStartIndex = 0,
+                contextVersion = it.contextVersion + 1L,
             )
         }
     }
 
     private fun launchChatRequest(
         sessionId: Long,
+        requestContextVersion: Long,
         turnId: String,
         prompt: String,
         recipeId: String?,
@@ -187,7 +218,7 @@ class ChatViewModel(
                     history = history,
                     onText = { text -> applyStreamTextIfCurrent(sessionId, turnId, text) },
                 )
-                applyReplyIfCurrent(sessionId, turnId, reply)
+                applyReplyIfCurrent(sessionId, requestContextVersion, turnId, reply)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: AppException) {
@@ -208,11 +239,13 @@ class ChatViewModel(
 
     private fun applyReplyIfCurrent(
         sessionId: Long,
+        requestContextVersion: Long,
         turnId: String,
         reply: com.example.comnhalacanh.domain.model.ChatReply,
     ) {
         _uiState.update { state ->
             if (state.sessionId != sessionId) return@update state
+            if (reply.turnId.isNotBlank() && reply.turnId != turnId) return@update state
             val index = state.turns.indexOfFirst { it.turnId == turnId && it.status == ChatTurnStatus.Pending }
             if (index < 0) return@update state
             val updated = state.turns[index].copy(
@@ -223,7 +256,63 @@ class ChatViewModel(
                 nutrition = reply.nutrition,
                 error = null,
             )
-            state.copy(turns = state.turns.toMutableList().apply { set(index, updated) })
+            val nextTurns = state.turns.toMutableList().apply { set(index, updated) }
+            if (state.contextVersion != requestContextVersion) {
+                return@update state.copy(turns = nextTurns)
+            }
+
+            val calc = reply.calculation
+            val calcRecipeId = calc?.recipeId?.trim()?.takeIf { it.isNotBlank() }
+            if (calcRecipeId != null) {
+                val matchingCard = reply.recipes
+                    .distinctBy { it.id }
+                    .singleOrNull { it.id == calcRecipeId }
+                if (matchingCard != null) {
+                    val resolvedServings = calc.servings.takeIf { it > 0 }?.coerceIn(1, 50)
+                        ?: state.contextServings
+                        ?: kitchenRepository.kitchen.value.servings
+                    val switchedRecipe = state.contextRecipeId != null && state.contextRecipeId != calcRecipeId
+                    return@update state.copy(
+                        turns = nextTurns,
+                        contextRecipeId = calcRecipeId,
+                        contextRecipeTitle = matchingCard.title.ifBlank { calcRecipeId },
+                        contextServings = resolvedServings,
+                        historyStartIndex = if (switchedRecipe) maxOf(state.historyStartIndex, index) else state.historyStartIndex,
+                    )
+                }
+                if (state.contextRecipeId == calcRecipeId) {
+                    val resolvedServings = calc.servings.takeIf { it > 0 }?.coerceIn(1, 50)
+                        ?: state.contextServings
+                    return@update state.copy(
+                        turns = nextTurns,
+                        contextServings = resolvedServings,
+                    )
+                }
+                if (reply.recipes.size > 1) {
+                    return@update state.copy(
+                        turns = nextTurns,
+                        contextRecipeId = null,
+                        contextRecipeTitle = null,
+                        contextServings = null,
+                        historyStartIndex = maxOf(state.historyStartIndex, index),
+                        contextVersion = state.contextVersion + 1L,
+                    )
+                }
+                return@update state.copy(turns = nextTurns)
+            }
+
+            if (reply.recipes.size > 1) {
+                return@update state.copy(
+                    turns = nextTurns,
+                    contextRecipeId = null,
+                    contextRecipeTitle = null,
+                    contextServings = null,
+                    historyStartIndex = maxOf(state.historyStartIndex, index),
+                    contextVersion = state.contextVersion + 1L,
+                )
+            }
+
+            state.copy(turns = nextTurns)
         }
     }
 
@@ -245,9 +334,11 @@ class ChatViewModel(
         }
     }
 
-    private fun buildHistory(turns: List<ChatTurn>): List<ChatHistoryMessage> {
-        // Only completed turns enter history; system/503 errors are excluded.
+    private fun buildHistory(turns: List<ChatTurn>, startIndex: Int): List<ChatHistoryMessage> {
+        // Only completed turns after the current history boundary enter history; errors are excluded.
+        val safeStart = startIndex.coerceIn(0, turns.size)
         return turns
+            .drop(safeStart)
             .filter { it.status == ChatTurnStatus.Complete && it.replyText.isNotBlank() }
             .flatMap { turn ->
                 listOf(

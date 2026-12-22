@@ -11,6 +11,7 @@ import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.EOFException
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -51,7 +52,9 @@ object ApiErrorParser {
                 retryable = true,
                 isOffline = true,
             )
-            is SocketTimeoutException -> AppError(
+            is SocketTimeoutException,
+            is InterruptedIOException,
+            -> AppError(
                 kind = AppErrorKind.Timeout,
                 code = "TIMEOUT",
                 userMessage = if (isChatEndpoint) {
@@ -93,7 +96,7 @@ object ApiErrorParser {
 
     private fun parseHttpException(ex: HttpException, isChatEndpoint: Boolean): AppError {
         val status = ex.code()
-        val retryAfter = ex.response()?.headers()?.get("Retry-After")?.trim()?.toLongOrNull()
+        val retryAfter = ex.response()?.headers()?.get("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it > 0 }
         val rawBody = readErrorBodySafely(ex)
         return mapFailure(status, retryAfter, parseEnvelopeOrNull(rawBody), isChatEndpoint)
     }
@@ -112,7 +115,9 @@ object ApiErrorParser {
         val serverMsg = envelope?.error?.message?.trim().orEmpty()
         val fieldErrors = envelope?.error?.fieldErrors.orEmpty()
         val requestId = envelope?.error?.requestId?.takeIf { it.isNotBlank() }
-        val retryable = envelope?.error?.retryable ?: (status in setOf(408, 429, 500, 502, 503, 504))
+        val retryable = envelope?.error?.retryable ?: (
+            status in setOf(408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530)
+            )
 
         if (isChatEndpoint && (status == 503 || code == "SERVICE_UNAVAILABLE")) {
             return AppError(
@@ -132,11 +137,11 @@ object ApiErrorParser {
             401 -> AppErrorKind.Unauthenticated
             403 -> AppErrorKind.Forbidden
             404 -> AppErrorKind.NotFound
+            408, 504, 522, 524 -> AppErrorKind.Timeout
             409 -> AppErrorKind.Conflict
             429 -> AppErrorKind.RateLimited
             500 -> AppErrorKind.ServerError
-            502, 503 -> AppErrorKind.ServiceUnavailable
-            504 -> AppErrorKind.Timeout
+            502, 503, 520, 521, 523, 525, 526, 530 -> AppErrorKind.ServiceUnavailable
             else -> AppErrorKind.Unknown
         }
 
@@ -152,8 +157,8 @@ object ApiErrorParser {
                 "Bạn thao tác hơi nhanh, vui lòng thử lại sau ít giây."
             }
             500 -> "Hệ thống đang gặp sự cố. Vui lòng thử lại sau."
-            502, 503 -> "Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau ít phút."
-            504 -> if (isChatEndpoint) {
+            502, 503, 520, 521, 523, 525, 526, 530 -> "Dịch vụ tạm thời gián đoạn. Vui lòng thử lại sau ít phút."
+            408, 504, 522, 524 -> if (isChatEndpoint) {
                 "Bếp AI đang phản hồi chậm. Bạn vẫn có thể xem gợi ý món và dinh dưỡng, hoặc thử gửi lại."
             } else {
                 "Máy chủ phản hồi quá chậm. Vui lòng thử lại."
@@ -161,8 +166,9 @@ object ApiErrorParser {
             else -> "Đã xảy ra lỗi khi kết nối tới bếp. Vui lòng thử lại."
         }
 
-        // Only trust serverMsg when it came from a valid JSON error envelope (never raw HTML/stack trace).
-        val userMessage = if (serverMsg.isNotBlank() && !looksLikeHtml(serverMsg)) {
+        // Only trust serverMsg from a valid JSON error envelope that passes safety checks
+        // (never raw HTML, Cloudflare pages, stack traces, tokens, or credentials).
+        val userMessage = if (serverMsg.isNotBlank() && isSafeUserMessage(serverMsg)) {
             serverMsg
         } else {
             fallbackMessage
@@ -203,9 +209,16 @@ object ApiErrorParser {
         }
     }
 
-    private fun looksLikeHtml(text: String): Boolean {
-        val lower = text.trimStart().lowercase()
-        return lower.startsWith("<") || "<html" in lower || "<!doctype" in lower
+    private val sensitiveOrInfraPattern = Regex(
+        pattern = "(<html|<!doctype|<script|<body|cloudflare|cf-ray|ray\\s*id|error\\s*code:\\s*1\\d{3}|bearer\\s+|authorization:|x-api-key|api[_-]?key|\\bsk-[a-z0-9_-]{8,}|set-cookie|stack\\s*trace|traceback|exception in thread|goroutine\\s+\\d+|panic:)",
+        option = RegexOption.IGNORE_CASE,
+    )
+
+    private fun isSafeUserMessage(text: String): Boolean {
+        if (text.length > 300) return false
+        val trimmed = text.trimStart()
+        if (trimmed.startsWith("<")) return false
+        return !sensitiveOrInfraPattern.containsMatchIn(text)
     }
 
     private fun statusForErrorCode(code: String): Int = when (code) {
@@ -224,10 +237,10 @@ object ApiErrorParser {
         401 -> "UNAUTHENTICATED"
         403 -> "FORBIDDEN"
         404 -> "NOT_FOUND"
+        408, 504, 522, 524 -> "TIMEOUT"
         409 -> "CONFLICT"
         429 -> "RATE_LIMITED"
-        502, 503 -> "SERVICE_UNAVAILABLE"
-        504 -> "TIMEOUT"
+        502, 503, 520, 521, 523, 525, 526, 530 -> "SERVICE_UNAVAILABLE"
         else -> "UNKNOWN"
     }
 }

@@ -25,6 +25,14 @@
     <string name="ai_assistant">Bếp AI</string>
     <string name="ai_replying">Bếp AI đang suy nghĩ…</string>
     <string name="ai_unavailable">Bếp AI đang tạm nghỉ. Bạn vẫn có thể khám phá món ăn và tìm công thức từ nguyên liệu trong tủ lạnh.</string>
+    <string name="ai_error_offline">Không có kết nối mạng. Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử gửi lại.</string>
+    <string name="ai_error_timeout">Bếp AI phản hồi quá lâu. Vui lòng thử gửi lại sau giây lát.</string>
+    <string name="ai_error_rate_limited">Bạn gửi hơi nhanh, vui lòng thử lại sau ít giây.</string>
+    <string name="ai_error_rate_limited_seconds">Bạn gửi hơi nhanh, vui lòng chờ khoảng %1$d giây rồi thử lại.</string>
+    <string name="ai_error_service_unavailable">Bếp AI đang tạm gián đoạn. Vui lòng thử lại sau hoặc khám phá món ăn trong ứng dụng.</string>
+    <string name="ai_error_generic">Chưa thể nhận phản hồi từ Bếp AI. Vui lòng thử lại.</string>
+    <string name="ai_context_selected">Đang dùng cho câu tiếp nối</string>
+    <string name="ai_select_recipe">Chọn món này</string>
     <string name="ai_retry">Thử lại</string>
     <string name="ai_explore_recipes">Khám phá món ăn</string>
     <string name="ai_back_to_recipe">Quay lại công thức</string>

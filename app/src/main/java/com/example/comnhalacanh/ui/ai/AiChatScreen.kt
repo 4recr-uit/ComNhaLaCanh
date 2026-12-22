@@ -29,13 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.GuestKitchen
 import com.example.comnhalacanh.domain.model.AppErrorKind
+import com.example.comnhalacanh.domain.model.NutritionStatus
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.fridge.formatQuantity
 import com.example.comnhalacanh.ui.theme.*
 
 private fun itemCount(turn: ChatTurn): Int =
-    2 + if (turn.status == ChatTurnStatus.Complete) turn.recipes.size else 0
+    2 + if (turn.status == ChatTurnStatus.Complete) turn.recipes.distinctBy { it.id }.size else 0
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,6 +54,7 @@ fun AiChatScreen(
     onExplore: () -> Unit,
     kitchen: GuestKitchen = GuestKitchen(),
     onClearRecipe: () -> Unit = {},
+    onSelectRecipe: (RecipeSummary) -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val inputFocus = remember { FocusRequester() }
@@ -90,7 +92,7 @@ fun AiChatScreen(
             Text(stringResource(R.string.ai_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
             IconButton(
                 onClick = { focus.clearFocus(); confirmReset = true },
-                enabled = uiState.turns.isNotEmpty() || uiState.draft.isNotEmpty(),
+                enabled = uiState.turns.isNotEmpty() || uiState.draft.isNotEmpty() || uiState.contextRecipeId != null,
                 modifier = Modifier.testTag("ai_new"),
             ) { Icon(painterResource(R.drawable.ic_new_chat), stringResource(R.string.ai_new)) }
         }
@@ -186,8 +188,19 @@ fun AiChatScreen(
                             ChatTurnStatus.Unavailable -> {
                                 val err = turn.error
                                 val message = when (err?.kind) {
+                                    AppErrorKind.Offline -> stringResource(R.string.ai_error_offline)
+                                    AppErrorKind.Timeout -> stringResource(R.string.ai_error_timeout)
+                                    AppErrorKind.RateLimited -> {
+                                        val wait = err.retryAfterSeconds
+                                        if (wait != null && wait > 0) {
+                                            stringResource(R.string.ai_error_rate_limited_seconds, wait)
+                                        } else {
+                                            stringResource(R.string.ai_error_rate_limited)
+                                        }
+                                    }
                                     AppErrorKind.AiServiceUnavailable -> stringResource(R.string.ai_unavailable)
-                                    else -> err?.userMessage ?: stringResource(R.string.ai_unavailable)
+                                    AppErrorKind.ServiceUnavailable -> stringResource(R.string.ai_error_service_unavailable)
+                                    else -> err?.userMessage?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ai_error_generic)
                                 }
                                 Surface(color = OrganicPeach, shape = MaterialTheme.shapes.large) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -235,19 +248,70 @@ fun AiChatScreen(
                                     }
                                 }
                                 turn.nutrition?.let { est ->
-                                    val per = est.perServing
-                                    val summaryLine = if (per != null) {
-                                        "Dinh dưỡng 1 phần: ${formatQuantity(per.kcal)} kcal · Đạm ${formatQuantity(per.proteinG)} g · Carb ${formatQuantity(per.carbsG)} g · Béo ${formatQuantity(per.fatG)} g"
-                                    } else {
-                                        est.message
+                                    val hasAnyCalculated = est.status != NutritionStatus.InsufficientData &&
+                                        (est.total != null || est.perServing != null)
+                                    val isPartial = est.status == NutritionStatus.Partial
+                                    val isMissingMain = est.missingMainCount > 0
+                                    val isSeasoningOrOptionalOnly = hasAnyCalculated && (
+                                        est.seasoningOrOptionalOnly ||
+                                            (est.totalMainCount > 0 && est.calculatedMainCount == 0)
+                                        )
+                                    val scopeLine = when {
+                                        est.totalLineCount > 0 && isPartial ->
+                                            stringResource(R.string.nutrition_status_partial, est.calculatedLineCount, est.totalLineCount)
+                                        est.scopeLabel.isNotBlank() -> est.scopeLabel
+                                        !hasAnyCalculated -> stringResource(R.string.nutrition_status_insufficient)
+                                        else -> ""
                                     }
-                                    if (summaryLine.isNotBlank()) {
+                                    val badgeText = if (est.isUnverifiedCandidate && hasAnyCalculated) {
+                                        est.displayLabel.ifBlank { stringResource(R.string.nutrition_unverified_badge) }
+                                    } else {
+                                        ""
+                                    }
+                                    val bodyLine = when {
+                                        !hasAnyCalculated -> stringResource(R.string.nutrition_status_insufficient)
+                                        isSeasoningOrOptionalOnly -> stringResource(R.string.nutrition_seasoning_only_note)
+                                        est.perServing != null -> {
+                                            val per = est.perServing
+                                            val prefix = if (isPartial) "Đã tính / khẩu phần" else "Dinh dưỡng 1 phần"
+                                            "$prefix: ${formatQuantity(per.kcal)} kcal · Đạm ${formatQuantity(per.proteinG)} g · Carb ${formatQuantity(per.carbsG)} g · Béo ${formatQuantity(per.fatG)} g"
+                                        }
+                                        else -> est.message
+                                    }
+                                    if (bodyLine.isNotBlank() || scopeLine.isNotBlank() || badgeText.isNotBlank()) {
                                         Surface(color = OrganicOlive, shape = MaterialTheme.shapes.large) {
-                                            Text(
-                                                text = summaryLine,
-                                                style = MaterialTheme.typography.bodySmall,
+                                            Column(
                                                 modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                            )
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                if (badgeText.isNotBlank()) {
+                                                    Text(
+                                                        text = badgeText,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = BrandTerracotta,
+                                                    )
+                                                }
+                                                if (scopeLine.isNotBlank()) {
+                                                    Text(
+                                                        text = scopeLine,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = TextSecondary,
+                                                    )
+                                                }
+                                                if (isPartial && isMissingMain && !isSeasoningOrOptionalOnly) {
+                                                    Text(
+                                                        text = stringResource(R.string.nutrition_missing_main_note, est.missingMainCount, est.totalMainCount),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = BrandTerracotta,
+                                                    )
+                                                }
+                                                if (bodyLine.isNotBlank()) {
+                                                    Text(
+                                                        text = bodyLine,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -256,14 +320,61 @@ fun AiChatScreen(
                     }
                 }
                 if (turn.status == ChatTurnStatus.Complete) {
-                    turn.recipes.forEach { recipe ->
+                    turn.recipes.distinctBy { it.id }.forEach { recipe ->
                         item("card_${turn.id}_${recipe.id}") {
+                            val isSelected = uiState.contextRecipeId == recipe.id
                             Box(Modifier.testTag("ai_recipe_${turn.id}_${recipe.id}")) {
                                 RecipeRow(
                                     recipe = recipe,
                                     saved = recipe.id in savedIds,
                                     onSave = { onSave(recipe) },
                                     onOpen = { focus.clearFocus(); onOpen(recipe) },
+                                    footer = {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            if (recipe.summary.isNotBlank()) {
+                                                Text(
+                                                    recipe.summary,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = TextSecondary,
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier
+                                                        .padding(vertical = 4.dp)
+                                                        .testTag("ai_selected_recipe_${turn.id}_${recipe.id}"),
+                                                ) {
+                                                    Icon(
+                                                        painterResource(R.drawable.ic_check),
+                                                        contentDescription = null,
+                                                        tint = BrandTerracotta,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Text(
+                                                        stringResource(R.string.ai_context_selected),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = BrandTerracotta,
+                                                    )
+                                                }
+                                            } else {
+                                                TextButton(
+                                                    onClick = { focus.clearFocus(); onSelectRecipe(recipe) },
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.testTag("ai_select_recipe_${turn.id}_${recipe.id}"),
+                                                ) {
+                                                    Text(
+                                                        stringResource(R.string.ai_select_recipe),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -285,10 +396,13 @@ fun AiChatScreen(
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = {
-                    if (uiState.draft == starter) onDraftChange("")
-                    onClearRecipe()
-                }) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.kitchen_ai_remove)) }
+                IconButton(
+                    onClick = {
+                        if (uiState.draft == starter) onDraftChange("")
+                        onClearRecipe()
+                    },
+                    modifier = Modifier.testTag("ai_context_clear"),
+                ) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.kitchen_ai_remove)) }
             }
         }
         if (uiState.full) {

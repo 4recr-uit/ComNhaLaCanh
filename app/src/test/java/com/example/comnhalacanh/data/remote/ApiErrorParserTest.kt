@@ -11,6 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
@@ -99,9 +100,57 @@ class ApiErrorParserTest {
         assertEquals(AppErrorKind.Timeout, timeout.kind)
         assertTrue(timeout.retryable)
 
+        val callTimeout = ApiErrorParser.parse(InterruptedIOException("timeout"), isChatEndpoint = true)
+        assertEquals(AppErrorKind.Timeout, callTimeout.kind)
+        assertTrue(callTimeout.retryable)
+
         val ssl = ApiErrorParser.parse(SSLException("handshake failed"))
         assertEquals(AppErrorKind.SecurityError, ssl.kind)
         assertFalse(ssl.retryable)
+    }
+
+    @Test
+    fun sanitizesCloudflareAndTokenLeaksFromJsonErrorEnvelope() {
+        val cfEx = httpException(
+            522,
+            """{"error":{"code":"TIMEOUT","message":"Cloudflare Ray ID: abc123 connection timed out"}}""",
+        )
+        val cfParsed = ApiErrorParser.parse(cfEx, isChatEndpoint = true)
+        assertEquals(AppErrorKind.Timeout, cfParsed.kind)
+        assertTrue(cfParsed.retryable)
+        assertFalse(cfParsed.userMessage.contains("Cloudflare", ignoreCase = true))
+        assertFalse(cfParsed.userMessage.contains("Ray ID", ignoreCase = true))
+
+        val tokenEx = httpException(
+            500,
+            """{"error":{"code":"SERVER_ERROR","message":"Upstream error Authorization: Bearer sk-secret123456789"}}""",
+        )
+        val tokenParsed = ApiErrorParser.parse(tokenEx, isChatEndpoint = true)
+        assertFalse(tokenParsed.userMessage.contains("Bearer", ignoreCase = true))
+        assertFalse(tokenParsed.userMessage.contains("sk-secret", ignoreCase = true))
+    }
+
+    @Test
+    fun missingRetryableFlagIn429EnvelopeDefaultsToRetryableTrue() {
+        val ex = httpException(
+            429,
+            """{"error":{"code":"RATE_LIMITED","message":"Thao tác hơi nhanh"}}""",
+            Headers.headersOf("Retry-After", "10"),
+        )
+        val parsed = ApiErrorParser.parse(ex, isChatEndpoint = true)
+        assertEquals(AppErrorKind.RateLimited, parsed.kind)
+        assertTrue(parsed.retryable)
+        assertEquals(10L, parsed.retryAfterSeconds)
+    }
+
+    @Test
+    fun maps408And52xStatusesProperly() {
+        assertEquals(AppErrorKind.Timeout, ApiErrorParser.parse(httpException(408, ""), isChatEndpoint = true).kind)
+        assertEquals(AppErrorKind.Timeout, ApiErrorParser.parse(httpException(524, ""), isChatEndpoint = true).kind)
+        assertEquals(AppErrorKind.AiServiceUnavailable, ApiErrorParser.parse(httpException(521, ""), isChatEndpoint = true).kind)
+        assertEquals(AppErrorKind.AiServiceUnavailable, ApiErrorParser.parse(httpException(523, ""), isChatEndpoint = true).kind)
+        assertEquals(AppErrorKind.ServiceUnavailable, ApiErrorParser.parse(httpException(521, ""), isChatEndpoint = false).kind)
+        assertEquals(AppErrorKind.ServiceUnavailable, ApiErrorParser.parse(httpException(523, ""), isChatEndpoint = false).kind)
     }
 
     @Test

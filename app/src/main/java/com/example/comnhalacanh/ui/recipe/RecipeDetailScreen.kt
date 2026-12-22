@@ -367,13 +367,40 @@ private fun NutritionCard(
 ) {
     val activeMetrics: MacroMetrics? = if (showTotal) nutrition.total else nutrition.perServing
     var showHelp by rememberSaveable { mutableStateOf(false) }
+    var showSeasoningDetail by rememberSaveable { mutableStateOf(false) }
     val helpDescription = stringResource(R.string.nutrition_help)
-    val statusRes = when (nutrition.status) {
-        NutritionStatus.Complete -> R.string.nutrition_status_complete
-        NutritionStatus.Partial -> R.string.nutrition_status_partial
-        NutritionStatus.InsufficientData -> R.string.nutrition_status_insufficient
+
+    val hasAnyCalculated = nutrition.status != NutritionStatus.InsufficientData &&
+        (nutrition.total != null || nutrition.perServing != null)
+    val isPartial = nutrition.status == NutritionStatus.Partial
+    val isMissingMain = nutrition.missingMainCount > 0
+    val isSeasoningOrOptionalOnly = hasAnyCalculated && (
+        nutrition.seasoningOrOptionalOnly ||
+            (nutrition.totalMainCount > 0 && nutrition.calculatedMainCount == 0)
+        )
+
+    val headerLabel = when {
+        !hasAnyCalculated -> stringResource(R.string.nutrition_status_insufficient)
+        isSeasoningOrOptionalOnly -> stringResource(R.string.nutrition_seasoning_only_title)
+        isPartial && isMissingMain -> stringResource(R.string.nutrition_status_partial_missing_main)
+        isPartial && nutrition.totalLineCount > 0 -> stringResource(
+            R.string.nutrition_status_partial,
+            nutrition.calculatedLineCount,
+            nutrition.totalLineCount,
+        )
+        isPartial -> nutrition.scopeLabel.ifBlank { stringResource(R.string.nutrition_status_partial_missing_main) }
+        else -> stringResource(R.string.nutrition_status_complete)
     }
-    val unknownText = stringResource(R.string.nutrition_unknown_value)
+
+    val scopeText = if (isPartial && nutrition.totalLineCount > 0) {
+        stringResource(
+            R.string.nutrition_status_partial,
+            nutrition.calculatedLineCount,
+            nutrition.totalLineCount,
+        )
+    } else {
+        ""
+    }
 
     Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -387,57 +414,129 @@ private fun NutritionCard(
                     Text("?", color = BrandTerracotta, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            Text(stringResource(statusRes), style = MaterialTheme.typography.labelMedium, color = BrandTerracotta)
             Text(
-                nutrition.message.ifBlank { stringResource(R.string.nutrition_sample) },
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                headerLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = BrandTerracotta,
+                modifier = Modifier.testTag("nutrition_scope_label"),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(
-                    selected = !showTotal,
-                    onClick = { onToggle(false) },
-                    label = { Text(stringResource(R.string.nutrition_one_portion)) },
-                    modifier = Modifier.testTag("nutrition_per_serving").sizeIn(minHeight = 48.dp),
-                )
-                FilterChip(
-                    selected = showTotal,
-                    onClick = { onToggle(true) },
-                    label = { Text(stringResource(R.string.nutrition_whole_dish, servings)) },
-                    modifier = Modifier.testTag("nutrition_total").sizeIn(minHeight = 48.dp),
+            if (nutrition.isUnverifiedCandidate && hasAnyCalculated) {
+                Surface(
+                    color = OrganicPeach,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("nutrition_unverified_badge"),
+                ) {
+                    Text(
+                        nutrition.displayLabel.ifBlank { stringResource(R.string.nutrition_unverified_badge) },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BrandTerracotta,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            when {
+                !hasAnyCalculated -> {
+                    Text(
+                        stringResource(R.string.nutrition_status_insufficient),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.testTag("nutrition_hidden_message"),
+                    )
+                }
+                isSeasoningOrOptionalOnly -> {
+                    Text(
+                        stringResource(R.string.nutrition_seasoning_only_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.testTag("nutrition_seasoning_only_note"),
+                    )
+                    if (scopeText.isNotBlank()) {
+                        Text(
+                            scopeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            modifier = Modifier.testTag("nutrition_partial_scope"),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showSeasoningDetail = !showSeasoningDetail },
+                        modifier = Modifier.testTag("nutrition_seasoning_detail_toggle").sizeIn(minHeight = 48.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (showSeasoningDetail) R.string.nutrition_seasoning_only_toggle_hide
+                                else R.string.nutrition_seasoning_only_toggle_show,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    if (showSeasoningDetail && activeMetrics != null) {
+                        NutritionServingChips(servings = servings, showTotal = showTotal, onToggle = onToggle, hasPerServing = nutrition.perServing != null, isPartial = isPartial)
+                        NutritionMetricsTable(activeMetrics)
+                    }
+                    Text(
+                        stringResource(R.string.nutrition_input_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.testTag("nutrition_input_disclaimer"),
+                    )
+                }
+                else -> {
+                    if (isPartial && isMissingMain) {
+                        Text(
+                            stringResource(
+                                R.string.nutrition_missing_main_note,
+                                nutrition.missingMainCount,
+                                nutrition.totalMainCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BrandTerracotta,
+                            modifier = Modifier.testTag("nutrition_missing_main_note"),
+                        )
+                    }
+                    NutritionServingChips(servings = servings, showTotal = showTotal, onToggle = onToggle, hasPerServing = nutrition.perServing != null, isPartial = isPartial)
+                    val shownMetrics = activeMetrics ?: nutrition.total
+                    if (shownMetrics != null) {
+                        NutritionMetricsTable(shownMetrics)
+                    }
+                    Text(
+                        stringResource(R.string.nutrition_input_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.testTag("nutrition_input_disclaimer"),
+                    )
+                    if (scopeText.isNotBlank()) {
+                        Text(
+                            scopeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            modifier = Modifier.testTag("nutrition_partial_scope"),
+                        )
+                    }
+                }
+            }
+            if (nutrition.includedOptionalItems.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.nutrition_included_optional, nutrition.includedOptionalItems.joinToString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    modifier = Modifier.testTag("nutrition_included_optional"),
                 )
             }
-            NutritionValueRow(
-                stringResource(R.string.nutrition_energy),
-                activeMetrics?.let { "${formatQuantity(it.kcal)} kcal" } ?: unknownText,
-            )
-            HorizontalDivider(color = DecorativeOutline)
-            NutritionValueRow(
-                stringResource(R.string.nutrition_protein),
-                activeMetrics?.let { "${formatQuantity(it.proteinG)} g" } ?: unknownText,
-            )
-            NutritionValueRow(
-                stringResource(R.string.nutrition_carbs),
-                activeMetrics?.let { "${formatQuantity(it.carbsG)} g" } ?: unknownText,
-            )
-            NutritionValueRow(
-                stringResource(R.string.nutrition_fat),
-                activeMetrics?.let { "${formatQuantity(it.fatG)} g" } ?: unknownText,
-            )
             if (nutrition.uncalculatedItems.isNotEmpty()) {
                 Text(
                     stringResource(R.string.nutrition_uncalculated, nutrition.uncalculatedItems.joinToString()),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
+                    modifier = Modifier.testTag("nutrition_uncalculated"),
                 )
             }
-            Text(stringResource(R.string.nutrition_disclaimer), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             BrandPrimaryButton(stringResource(R.string.nutrition_ask_ai), onAskAi, modifier = Modifier.testTag("detail_ask_ai"))
         }
     }
     if (showHelp) {
         val helpBody = buildString {
-            append(stringResource(R.string.nutrition_help_body))
+            append(stringResource(R.string.nutrition_input_disclaimer))
             if (nutrition.assumptions.isNotEmpty()) {
                 append("\n\n")
                 nutrition.assumptions.forEach { append("• ").append(it).append('\n') }
@@ -462,6 +561,64 @@ private fun NutritionCard(
             confirmButton = { TextButton(onClick = { showHelp = false }) { Text(stringResource(R.string.nutrition_help_close)) } },
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NutritionServingChips(
+    servings: Int,
+    showTotal: Boolean,
+    onToggle: (Boolean) -> Unit,
+    hasPerServing: Boolean,
+    isPartial: Boolean = false,
+) {
+    val onePortionLabel = if (isPartial) {
+        stringResource(R.string.nutrition_one_portion_partial)
+    } else {
+        stringResource(R.string.nutrition_one_portion)
+    }
+    val wholeDishLabel = if (isPartial) {
+        stringResource(R.string.nutrition_whole_dish_partial, servings)
+    } else {
+        stringResource(R.string.nutrition_whole_dish, servings)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (hasPerServing) {
+            FilterChip(
+                selected = !showTotal,
+                onClick = { onToggle(false) },
+                label = { Text(onePortionLabel) },
+                modifier = Modifier.testTag("nutrition_per_serving").sizeIn(minHeight = 48.dp),
+            )
+        }
+        FilterChip(
+            selected = showTotal || !hasPerServing,
+            onClick = { onToggle(true) },
+            label = { Text(wholeDishLabel) },
+            modifier = Modifier.testTag("nutrition_total").sizeIn(minHeight = 48.dp),
+        )
+    }
+}
+
+@Composable
+private fun NutritionMetricsTable(metrics: MacroMetrics) {
+    NutritionValueRow(
+        stringResource(R.string.nutrition_energy),
+        "${formatQuantity(metrics.kcal)} kcal",
+    )
+    HorizontalDivider(color = DecorativeOutline)
+    NutritionValueRow(
+        stringResource(R.string.nutrition_protein),
+        "${formatQuantity(metrics.proteinG)} g",
+    )
+    NutritionValueRow(
+        stringResource(R.string.nutrition_carbs),
+        "${formatQuantity(metrics.carbsG)} g",
+    )
+    NutritionValueRow(
+        stringResource(R.string.nutrition_fat),
+        "${formatQuantity(metrics.fatG)} g",
+    )
 }
 
 @Composable

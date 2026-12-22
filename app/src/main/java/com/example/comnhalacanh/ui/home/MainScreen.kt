@@ -454,6 +454,7 @@ fun MainScreen(
                         },
                         kitchen = kitchen,
                         onClearRecipe = chatViewModel::clearRecipeContext,
+                        onSelectRecipe = chatViewModel::selectRecipeCard,
                     )
                 }
             } else if (tab == MainTab.Discover) {

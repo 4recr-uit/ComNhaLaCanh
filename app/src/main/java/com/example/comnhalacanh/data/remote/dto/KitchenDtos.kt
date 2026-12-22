@@ -98,6 +98,17 @@ data class NutritionEstimateDto(
     val assumptions: List<String> = emptyList(),
     val sources: List<NutritionSourceDto> = emptyList(),
     val message: String = "",
+    val verificationStatus: String = "",
+    val isUnverifiedCandidate: Boolean = false,
+    val displayLabel: String = "",
+    val calculatedLineCount: Int = 0,
+    val totalLineCount: Int = 0,
+    val calculatedMainCount: Int = 0,
+    val totalMainCount: Int = 0,
+    val missingMainCount: Int = 0,
+    val includedOptionalItems: List<String> = emptyList(),
+    val seasoningOrOptionalOnly: Boolean = false,
+    val scopeLabel: String = "",
 )
 
 @Serializable
@@ -224,7 +235,7 @@ data class ChatRequestDto(
 @Serializable
 data class CalculationSummaryDto(
     val recipeId: String = "",
-    val servings: Int = 2,
+    val servings: Int? = null,
     val group: String = "",
     val reason: String = "",
     val missingItems: List<MissingItemDto> = emptyList(),
@@ -251,6 +262,6 @@ data class ApiErrorDto(
     val code: String = "UNKNOWN",
     val message: String = "",
     val fieldErrors: Map<String, String> = emptyMap(),
-    val retryable: Boolean = false,
+    val retryable: Boolean? = null,
     val requestId: String = "",
 )
