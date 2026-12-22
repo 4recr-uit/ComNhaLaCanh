@@ -16,6 +16,13 @@ data class IngredientCatalogItem(
     val avoidTags: List<String> = emptyList(),
 )
 
+@Serializable
+enum class RecipeSearchScope(val apiValue: String) {
+    Auto("auto"),
+    Title("title"),
+    Ingredient("ingredient"),
+}
+
 @Immutable
 @Serializable
 data class RecipeSummary(
@@ -31,6 +38,7 @@ data class RecipeSummary(
     val tags: List<String> = emptyList(),
     val source: String = "",
     val sourceCategory: String = "",
+    val rankKey: String? = null,
 )
 
 @Immutable
@@ -39,7 +47,21 @@ data class RecipePage(
     val items: List<RecipeSummary>,
     val nextCursor: String? = null,
     val total: Int = items.size,
+    val matchedScope: String? = null,
+    val matchStage: String? = null,
 )
+
+fun searchStagePriority(matchStage: String?, matchedScope: String?): Int = when (matchStage) {
+    "strict_title" -> 0
+    "strict_ingredient" -> 1
+    "relaxed_title" -> 2
+    "relaxed_ingredient" -> 3
+    else -> when (matchedScope) {
+        RecipeSearchScope.Title.apiValue -> 0
+        RecipeSearchScope.Ingredient.apiValue -> 1
+        else -> 99
+    }
+}
 
 @Immutable
 @Serializable

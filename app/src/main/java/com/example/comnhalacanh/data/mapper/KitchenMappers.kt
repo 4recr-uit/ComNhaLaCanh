@@ -69,12 +69,15 @@ fun RecipeSummaryDto.toDomain(): RecipeSummary = RecipeSummary(
     tags = tags,
     source = source,
     sourceCategory = sourceCategory,
+    rankKey = rankKey?.takeIf { it.isNotBlank() },
 )
 
 fun RecipePageDto.toDomain(): RecipePage = RecipePage(
     items = items.map(RecipeSummaryDto::toDomain),
     nextCursor = nextCursor?.takeIf { it.isNotBlank() },
     total = total,
+    matchedScope = matchedScope?.takeIf { it.isNotBlank() },
+    matchStage = matchStage?.takeIf { it.isNotBlank() },
 )
 
 fun RecipeIngredientDto.toDomain(): ScaledIngredient = ScaledIngredient(

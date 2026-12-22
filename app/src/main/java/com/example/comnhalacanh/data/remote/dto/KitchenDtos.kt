@@ -40,6 +40,7 @@ data class RecipeSummaryDto(
     val tags: List<String> = emptyList(),
     val source: String = "",
     val sourceCategory: String = "",
+    val rankKey: String? = null,
 )
 
 @Serializable
@@ -47,6 +48,8 @@ data class RecipePageDto(
     val items: List<RecipeSummaryDto> = emptyList(),
     val nextCursor: String? = null,
     val total: Int = 0,
+    val matchedScope: String? = null,
+    val matchStage: String? = null,
 )
 
 @Serializable

@@ -45,7 +45,7 @@ class NotebookOfflineBackendTest {
                 assertTrue(result.data.steps.isNotEmpty())
             }
             assertEquals(1, repository.getRecipesByIds(listOf("thit-kho-trung")).data.recipes.size)
-            assertEquals(1, repository.searchSavedRecipesLocally(listOf("thit-kho-trung"), "THIT   BA CHI")!!.data.size)
+            assertEquals(1, repository.searchSavedRecipesLocally(listOf("thit-kho-trung"), "THIT   BA CHI")!!.data.items.size)
         } finally {
             prefs.edit().clear().commit()
             check(root.canonicalFile.parentFile == context.noBackupFilesDir.canonicalFile)

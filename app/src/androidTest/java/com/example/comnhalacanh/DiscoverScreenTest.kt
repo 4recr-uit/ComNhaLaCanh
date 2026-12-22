@@ -28,10 +28,12 @@ class DiscoverScreenTest {
         start()
         compose.onNodeWithTag("recipe_search").performTextInput("NUOC   DUA")
         compose.onNodeWithTag("recipe_search").performImeAction()
-        // Backend matches all normalized terms across title, summary and ingredients.
-        // Tofu also matches: "nước" in ingredients and "đưa cơm" in its summary.
-        compose.awaitAssertion { compose.onNodeWithTag("result_count").assertTextEquals("2 công thức") }
+        // Auto scope falls back to single-ingredient matching only:
+        // tofu must NOT match ("nước" in ingredients + "đưa cơm" in summary).
+        compose.awaitAssertion { compose.onNodeWithTag("result_count").assertTextEquals("1 công thức") }
+        compose.onNodeWithTag("ingredient_match_notice").assertExists()
         compose.onNodeWithTag("open_thit-kho-trung").assertExists()
+        compose.onNodeWithTag("open_dau-hu").assertDoesNotExist()
         compose.onNodeWithTag("open_canh-rau-ngot").assertDoesNotExist()
         compose.onNodeWithTag("clear_query").performClick()
         compose.onNodeWithTag("category_${R.string.discover_vegetable}").performClick()

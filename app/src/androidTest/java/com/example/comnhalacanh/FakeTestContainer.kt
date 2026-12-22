@@ -32,6 +32,8 @@ import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.domain.model.RecommendationResult
 import com.example.comnhalacanh.domain.model.ScaledIngredient
 import com.example.comnhalacanh.domain.model.UnknownIngredient
+import com.example.comnhalacanh.ui.discover.allVietnameseTokensMatch
+import com.example.comnhalacanh.ui.discover.tokenizeVietnameseSearch
 import com.example.comnhalacanh.ui.fridge.PantryItem
 import com.example.comnhalacanh.ui.fridge.formatQuantity
 import com.example.comnhalacanh.ui.home.normalizeSearch
@@ -74,12 +76,12 @@ class FakeTestContainer(
         RecipeSummary("trung-chien-hanh", "Trứng chiên hành lá", "Nhanh gọn, thơm bùi, hợp bữa cơm bận rộn.", "main", "easy", "none", 10, 2, tags = listOf("less_sweet"), source = "editorial-com-nha-v1"),
     )
 
-    private val searchKeywords = mapOf(
-        "thit-kho-trung" to "thit ba chi trung ga nuoc dua hanh tim nuoc mam duong tieu",
-        "canh-rau-ngot" to "rau ngot tom tuoi hanh tim nuoc dau an nuoc mam muoi",
-        "rau-muong" to "rau muong toi dau an nuoc tuong muoi",
-        "dau-hu" to "dau hu chien ca chua hanh tim hanh la dau an nuoc tuong nuoc muoi duong",
-        "trung-chien-hanh" to "trung ga hanh la dau an nuoc mam tieu",
+    private val ingredientTermsByRecipe = mapOf(
+        "thit-kho-trung" to listOf("Thịt ba chỉ", "Trứng gà", "Nước dừa", "Hành tím", "Nước mắm", "Đường", "Tiêu"),
+        "canh-rau-ngot" to listOf("Rau ngót", "Tôm tươi", "Hành tím", "Nước", "Dầu ăn", "Nước mắm", "Muối"),
+        "rau-muong" to listOf("Rau muống", "Tỏi", "Dầu ăn", "Nước tương", "Muối"),
+        "dau-hu" to listOf("Đậu hũ chiên", "Cà chua", "Hành tím", "Hành lá", "Dầu ăn", "Nước tương", "Nước", "Muối", "Đường"),
+        "trung-chien-hanh" to listOf("Trứng gà", "Hành lá", "Dầu ăn", "Nước mắm", "Tiêu"),
     )
 
     override val recipeRepository: RecipeRepository = object : RecipeRepository {
@@ -87,21 +89,74 @@ class FakeTestContainer(
 
         override suspend fun getRecipes(
             query: String, category: String?, maxMinutes: Int?, ids: List<String>?,
-            sort: String, cursor: String?, pageSize: Int,
+            sort: String, cursor: String?, pageSize: Int, scope: String?,
         ): CachedData<RecipePage> {
-            val terms = normalizeSearch(query).split(Regex("\\s+")).filter(String::isNotBlank)
             val idSet = ids?.toSet()
-            var filtered = sampleRecipes.filter { rec ->
-                val text = normalizeSearch("${rec.title} ${rec.summary} ${searchKeywords[rec.id].orEmpty()}")
-                terms.all { it in text } &&
-                    (category.isNullOrBlank() || category == "all" || rec.category == category) &&
+            val candidates = sampleRecipes.filter { rec ->
+                (category.isNullOrBlank() || category == "all" || rec.category == category) &&
                     (maxMinutes == null || maxMinutes <= 0 || (rec.totalMinutes ?: Int.MAX_VALUE) <= maxMinutes) &&
                     (idSet == null || rec.id in idSet)
+            }
+            val trimmedQuery = query.trim()
+            val queryTokens = tokenizeVietnameseSearch(query)
+            val requestedScope = scope?.takeIf { it.isNotBlank() } ?: "auto"
+            var matchedScope: String? = null
+            var filtered: List<RecipeSummary>
+
+            if (trimmedQuery.isEmpty()) {
+                filtered = candidates
+            } else if (queryTokens.isEmpty()) {
+                filtered = emptyList()
+            } else {
+                fun evalPass(strictKho: Boolean): Pair<List<RecipeSummary>, String?> {
+                    val titleMatches = if (requestedScope == "auto" || requestedScope == "title") {
+                        candidates.filter { rec ->
+                            allVietnameseTokensMatch(queryTokens, tokenizeVietnameseSearch(rec.title), strictKho)
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    if (titleMatches.isNotEmpty() || requestedScope == "title") {
+                        return titleMatches to if (titleMatches.isNotEmpty()) "title" else null
+                    }
+                    val allowMulti = requestedScope == "ingredient"
+                    val ingMatches = candidates.filter { rec ->
+                        val terms = ingredientTermsByRecipe[rec.id].orEmpty()
+                        val singleHit = terms.any { term ->
+                            allVietnameseTokensMatch(queryTokens, tokenizeVietnameseSearch(term), strictKho)
+                        }
+                        if (singleHit) {
+                            true
+                        } else if (allowMulti) {
+                            val allTokens = terms.flatMap { tokenizeVietnameseSearch(it) }
+                            allVietnameseTokensMatch(queryTokens, allTokens, strictKho)
+                        } else {
+                            false
+                        }
+                    }
+                    return ingMatches to if (ingMatches.isNotEmpty()) "ingredient" else null
+                }
+                val strictRes = evalPass(strictKho = true)
+                val finalRes = if (strictRes.first.isNotEmpty() || queryTokens.any { it.hasAccent }) {
+                    strictRes
+                } else {
+                    evalPass(strictKho = false)
+                }
+                filtered = finalRes.first
+                matchedScope = finalRes.second
             }
             if (sort == "quickest") {
                 filtered = filtered.sortedBy { it.totalMinutes ?: Int.MAX_VALUE }
             }
-            return CachedData(RecipePage(filtered.take(pageSize), null, filtered.size), isFromCache = false)
+            return CachedData(
+                RecipePage(
+                    items = filtered.take(pageSize),
+                    nextCursor = null,
+                    total = filtered.size,
+                    matchedScope = matchedScope,
+                ),
+                isFromCache = false,
+            )
         }
 
         override suspend fun getRecipesByIds(ids: List<String>): CachedData<RecipeBatchResult> {

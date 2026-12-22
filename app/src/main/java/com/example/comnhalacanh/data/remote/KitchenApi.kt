@@ -31,6 +31,7 @@ interface KitchenApi {
     @GET("v1/recipes")
     suspend fun listRecipes(
         @Query("q") query: String? = null,
+        @Query("scope") scope: String? = null,
         @Query("category") category: String? = null,
         @Query("maxMinutes") maxMinutes: Int? = null,
         @Query("ids") ids: String? = null,

@@ -100,9 +100,29 @@ class KitchenApiMockWebServerTest {
         val listReq = server.takeRequest()
         assertEquals("main", listReq.requestUrl?.queryParameter("category"))
         assertEquals("quickest", listReq.requestUrl?.queryParameter("sort"))
+        assertNull(listReq.requestUrl?.queryParameter("scope"))
         val detailReq = server.takeRequest()
         assertEquals("/v1/recipes/thit-kho-trung", detailReq.requestUrl?.encodedPath)
         assertEquals("2", detailReq.requestUrl?.queryParameter("servings"))
+    }
+
+    @Test
+    fun recipesSearchSendsScopeAndParsesMatchedScopeAndRankKey() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"items":[{"id":"thit-kho-trung","title":"Thịt kho trứng","category":"main","defaultServings":4,"rankKey":"1|00|00|00|00|0000|0000|0000|02147483648|thit-kho-trung"}],"total":1,"matchedScope":"ingredient"}""",
+            ),
+        )
+        val repo = DefaultRecipeRepository(client.kitchenApi, cache)
+        val page = repo.getRecipes(query = "nuoc dua", scope = "auto", sort = "editorial", pageSize = 20).data
+        assertEquals("ingredient", page.matchedScope)
+        assertEquals("1|00|00|00|00|0000|0000|0000|02147483648|thit-kho-trung", page.items.single().rankKey)
+
+        val req = server.takeRequest()
+        assertEquals("/v1/recipes", req.requestUrl?.encodedPath)
+        assertEquals("nuoc dua", req.requestUrl?.queryParameter("q"))
+        assertEquals("auto", req.requestUrl?.queryParameter("scope"))
+        assertEquals("editorial", req.requestUrl?.queryParameter("sort"))
     }
 
     @Test

@@ -37,7 +37,7 @@ class NotebookSyncScreenTest {
         val status = mutableStateOf(NotebookSyncStatus(NotebookSyncPhase.Error, "Chưa đồng bộ được. Dữ liệu vẫn được giữ."))
         compose.setContent {
             ComNhaLaCanhTheme {
-                NotebookScreen(NotebookUiState(), emptyList(), rememberLazyListState(), {}, {}, {}, {}, {}, {},
+                NotebookScreen(NotebookUiState(), emptyList(), rememberLazyListState(), {}, {}, {}, {}, {}, {}, {},
                     syncStatus = status.value, pendingCount = if (status.value.phase == NotebookSyncPhase.Error) 1 else 0,
                     onSync = { status.value = NotebookSyncStatus(NotebookSyncPhase.Synced) })
             }
@@ -52,7 +52,7 @@ class NotebookSyncScreenTest {
         val status = mutableStateOf(NotebookSyncStatus(NotebookSyncPhase.Syncing))
         compose.setContent {
             ComNhaLaCanhTheme {
-                NotebookScreen(NotebookUiState(), emptyList(), rememberLazyListState(), {}, {}, {}, {}, {}, {},
+                NotebookScreen(NotebookUiState(), emptyList(), rememberLazyListState(), {}, {}, {}, {}, {}, {}, {},
                     syncStatus = status.value, pendingCount = 2)
             }
         }

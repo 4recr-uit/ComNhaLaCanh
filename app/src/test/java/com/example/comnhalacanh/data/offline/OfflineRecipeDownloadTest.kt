@@ -197,8 +197,8 @@ class OfflineRecipeDownloadTest {
                 assertTrue(detail.isFromCache)
                 assertEquals(listOf(base.id), repository.getRecipesByIds(listOf(base.id)).data.recipes.map { it.id })
                 val query = base.ingredients.first().displayName
-                assertEquals(listOf(base.id), repository.searchSavedRecipesLocally(listOf(base.id), query)?.data?.map { it.id })
-                assertTrue(repository.searchSavedRecipesLocally(listOf(base.id), "not-an-ingredient")!!.data.isEmpty())
+                assertEquals(listOf(base.id), repository.searchSavedRecipesLocally(listOf(base.id), query)?.data?.items?.map { it.id })
+                assertTrue(repository.searchSavedRecipesLocally(listOf(base.id), "not-an-ingredient")!!.data.items.isEmpty())
             }
             assertEquals(0, server.requestCount)
         } finally { server.shutdown() }

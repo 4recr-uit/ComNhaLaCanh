@@ -11,7 +11,14 @@
     <string name="discover_saved_only">Chỉ món đã lưu</string>
     <string name="discover_sort">Sắp xếp</string>
     <string name="discover_editorial">Gợi ý của bếp</string>
+    <string name="discover_relevance">Phù hợp nhất</string>
     <string name="discover_quickest">Nhanh nhất trước</string>
+    <string name="discover_scope_auto">Tự động</string>
+    <string name="discover_scope_title">Tên món</string>
+    <string name="discover_scope_ingredient">Nguyên liệu</string>
+    <string name="discover_matched_ingredient_fallback">Không có tên món khớp · Đang hiện kết quả theo nguyên liệu</string>
+    <string name="discover_matched_ingredient_explicit">Đang tìm theo nguyên liệu</string>
+    <string name="discover_search_by_ingredient">Tìm theo nguyên liệu</string>
     <string name="discover_apply">Xem kết quả (%1$d)</string>
     <string name="discover_reset_filters">Đặt lại bộ lọc</string>
     <string name="discover_clear_all">Xóa tìm kiếm và bộ lọc</string>

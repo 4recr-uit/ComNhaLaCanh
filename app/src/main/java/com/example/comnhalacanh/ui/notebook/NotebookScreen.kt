@@ -31,6 +31,7 @@ import com.example.comnhalacanh.data.notebook.NotebookSyncPhase
 import com.example.comnhalacanh.data.notebook.NotebookSyncStatus
 import com.example.comnhalacanh.data.offline.OfflineRecipeStatus
 import com.example.comnhalacanh.data.offline.OfflineRecipePhase
+import com.example.comnhalacanh.domain.model.RecipeSearchScope
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.CacheNoticeBanner
@@ -39,12 +40,20 @@ import com.example.comnhalacanh.ui.components.InlineLoadingCard
 import com.example.comnhalacanh.ui.components.RecipeRow
 import com.example.comnhalacanh.ui.theme.*
 
+private val notebookScopes = listOf(
+    RecipeSearchScope.Auto to R.string.discover_scope_auto,
+    RecipeSearchScope.Title to R.string.discover_scope_title,
+    RecipeSearchScope.Ingredient to R.string.discover_scope_ingredient,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotebookScreen(
     uiState: NotebookUiState,
     savedIds: List<String>,
     listState: LazyListState,
     onQueryChange: (String) -> Unit,
+    onScopeChange: (RecipeSearchScope) -> Unit = {},
     onRetry: () -> Unit,
     onRemove: (RecipeSummary) -> Unit,
     onRemoveMissingId: (String) -> Unit,
@@ -135,9 +144,50 @@ fun NotebookScreen(
                     modifier = Modifier.fillMaxWidth().testTag("notebook_search"),
                 )
             }
+            if (query.isNotBlank()) {
+                item("search_scope") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        notebookScopes.forEach { (scopeOption, labelRes) ->
+                            FilterChip(
+                                selected = uiState.scope == scopeOption,
+                                onClick = {
+                                    focus.clearFocus()
+                                    onScopeChange(scopeOption)
+                                },
+                                label = { Text(stringResource(labelRes)) },
+                                modifier = Modifier.testTag("notebook_scope_${scopeOption.apiValue}"),
+                            )
+                        }
+                    }
+                }
+            }
         }
         if (uiState.isFromCache) {
             item("cache_banner") { CacheNoticeBanner() }
+        }
+        if (uiState.isFromCache && uiState.isIngredientScopeIncomplete && query.isNotBlank()) {
+            item("incomplete_ingredient_notice") {
+                Surface(
+                    color = OrganicPeach,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("notebook_incomplete_ingredient_notice"),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.notebook_offline_ingredient_incomplete),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextCocoa,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        TextButton(onClick = { focus.clearFocus(); onRetry() }, modifier = Modifier.testTag("notebook_retry")) {
+                            Text(stringResource(R.string.notebook_retry_search))
+                        }
+                    }
+                }
+            }
         }
         if (savedIds.isEmpty()) {
             item("empty") {
@@ -161,12 +211,33 @@ fun NotebookScreen(
             }
         } else {
             if (query.isNotBlank()) item("results") {
-                Text(
-                    stringResource(R.string.notebook_results, results.size, savedRecipes.size),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.testTag("notebook_results").semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.notebook_results, results.size, savedRecipes.size),
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.testTag("notebook_results").semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    if (uiState.matchedScope == RecipeSearchScope.Ingredient.apiValue && results.isNotEmpty()) {
+                        val noticeRes = if (uiState.scope == RecipeSearchScope.Auto) {
+                            R.string.notebook_matched_ingredient_fallback
+                        } else {
+                            R.string.notebook_matched_ingredient_explicit
+                        }
+                        Surface(color = OrganicOlive, shape = MaterialTheme.shapes.medium) {
+                            Text(
+                                text = stringResource(noticeRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextCocoa,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .testTag("notebook_ingredient_match_notice")
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    }
+                }
             }
             if (results.isEmpty() && savedRecipes.isNotEmpty()) item("no_matches") {
                 NotebookEmptyPanel(

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.domain.model.RecipeSearchScope
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
 import com.example.comnhalacanh.ui.components.CacheNoticeBanner
@@ -36,6 +37,11 @@ import com.example.comnhalacanh.ui.theme.*
 import kotlinx.coroutines.launch
 
 private val categories = listOf(R.string.discover_all, R.string.discover_main, R.string.discover_soup, R.string.discover_vegetable)
+private val searchScopes = listOf(
+    RecipeSearchScope.Auto to R.string.discover_scope_auto,
+    RecipeSearchScope.Title to R.string.discover_scope_title,
+    RecipeSearchScope.Ingredient to R.string.discover_scope_ingredient,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,6 +50,7 @@ fun DiscoverScreen(
     savedIds: List<String>,
     listState: LazyListState,
     onQueryChange: (String) -> Unit,
+    onScopeChange: (RecipeSearchScope) -> Unit = {},
     onFiltersChange: (RecipeFilters) -> Unit,
     onDraftFilterChange: (RecipeFilters?) -> Unit,
     onRetry: () -> Unit,
@@ -121,6 +128,27 @@ fun DiscoverScreen(
                 modifier = Modifier.fillMaxWidth().testTag("recipe_search"),
             )
         }
+        if (query.isNotBlank()) {
+            item("search_scope") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    searchScopes.forEach { (scopeOption, labelRes) ->
+                        FilterChip(
+                            selected = uiState.scope == scopeOption,
+                            onClick = {
+                                focus.clearFocus()
+                                onScopeChange(scopeOption)
+                                scope.launch { listState.scrollToItem(0) }
+                            },
+                            label = { Text(stringResource(labelRes)) },
+                            modifier = Modifier.testTag("scope_${scopeOption.apiValue}"),
+                        )
+                    }
+                }
+            }
+        }
         item("categories") {
             CategoryChips(filters.category) { changeFilters(filters.copy(category = it)) }
         }
@@ -158,6 +186,27 @@ fun DiscoverScreen(
         }
         if (uiState.isFromCache) {
             item("cache_banner") { CacheNoticeBanner() }
+        }
+        if (query.isNotBlank() && uiState.matchedScope == RecipeSearchScope.Ingredient.apiValue && results.isNotEmpty()) {
+            item("ingredient_match_notice") {
+                val noticeRes = if (uiState.scope == RecipeSearchScope.Auto) {
+                    R.string.discover_matched_ingredient_fallback
+                } else {
+                    R.string.discover_matched_ingredient_explicit
+                }
+                Surface(color = OrganicOlive, shape = MaterialTheme.shapes.medium) {
+                    Text(
+                        text = stringResource(noticeRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextCocoa,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("ingredient_match_notice")
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
         }
         when {
             uiState.isLoading && results.isEmpty() -> {
@@ -214,6 +263,7 @@ fun DiscoverScreen(
     if (showFilters) {
         RecipeFilterSheet(
             applied = filters,
+            isSearching = query.isNotBlank(),
             previewCount = uiState.draftPreviewCount ?: totalCount,
             onDraftChange = onDraftFilterChange,
             onDismiss = {
@@ -260,6 +310,7 @@ private fun RemovableFilter(label: String, onRemove: () -> Unit) {
 @Composable
 private fun RecipeFilterSheet(
     applied: RecipeFilters,
+    isSearching: Boolean,
     previewCount: Int,
     onDraftChange: (RecipeFilters?) -> Unit,
     onDismiss: () -> Unit,
@@ -312,7 +363,8 @@ private fun RecipeFilterSheet(
                 }
                 FilterHeading(stringResource(R.string.discover_sort))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !quickest, onClick = { quickest = false }, label = { Text(stringResource(R.string.discover_editorial)) })
+                    val defaultSortLabel = if (isSearching) R.string.discover_relevance else R.string.discover_editorial
+                    FilterChip(selected = !quickest, onClick = { quickest = false }, label = { Text(stringResource(defaultSortLabel)) }, modifier = Modifier.testTag("sort_default"))
                     FilterChip(selected = quickest, onClick = { quickest = true }, label = { Text(stringResource(R.string.discover_quickest)) }, modifier = Modifier.testTag("sort_quickest"))
                 }
             }

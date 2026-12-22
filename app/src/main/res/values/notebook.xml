@@ -8,6 +8,10 @@
     <string name="notebook_no_matches_body">Thử một tên món hoặc nguyên liệu khác. Những món đã lưu vẫn ở trong sổ tay của bạn.</string>
     <string name="notebook_show_all">Xem tất cả món đã lưu</string>
     <string name="notebook_results">Kết quả: %1$d / %2$d món đã lưu</string>
+    <string name="notebook_matched_ingredient_fallback">Không có tên món khớp · Đang hiện kết quả theo nguyên liệu</string>
+    <string name="notebook_matched_ingredient_explicit">Đang tìm theo nguyên liệu</string>
+    <string name="notebook_offline_ingredient_incomplete">Đang mất mạng và một số món chưa có đủ dữ liệu nguyên liệu trên máy. Kết quả tìm kiếm có thể chưa đầy đủ.</string>
+    <string name="notebook_retry_search">Thử lại</string>
     <string name="notebook_local_note">Danh sách món đã lưu được giữ trên thiết bị này.</string>
     <string name="notebook_offline_count">Đã tải đầy đủ %1$d/%2$d món</string>
     <string name="notebook_offline_ready_note">Có thể xem công thức, ảnh đã cung cấp và đổi khẩu phần khi mất mạng. Bỏ lưu sẽ dọn bản tải của món.</string>

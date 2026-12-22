@@ -21,6 +21,7 @@ import com.example.comnhalacanh.domain.model.RecipeBatchResult
 import com.example.comnhalacanh.domain.model.RecipeDetail
 import com.example.comnhalacanh.domain.model.RecipePage
 import com.example.comnhalacanh.domain.model.RecipeRecommendationMatch
+import com.example.comnhalacanh.domain.model.RecipeSearchScope
 import com.example.comnhalacanh.domain.model.RecipeSummary
 import com.example.comnhalacanh.domain.model.RecommendationResult
 import com.example.comnhalacanh.ui.ai.ChatTurnStatus
@@ -120,7 +121,7 @@ class ViewModelsAndRepositoriesTest {
             override val knownRecipes = MutableStateFlow<Map<String, RecipeSummary>>(emptyMap())
             override suspend fun getRecipes(
                 query: String, category: String?, maxMinutes: Int?, ids: List<String>?,
-                sort: String, cursor: String?, pageSize: Int,
+                sort: String, cursor: String?, pageSize: Int, scope: String?,
             ): CachedData<RecipePage> {
                 return when (cursor) {
                     null -> CachedData(
@@ -210,7 +211,7 @@ class ViewModelsAndRepositoriesTest {
         val kitchen = FakeKitchenRepo()
         val recipeRepo = object : RecipeRepository {
             override val knownRecipes = MutableStateFlow<Map<String, RecipeSummary>>(emptyMap())
-            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int) =
+            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int, scope: String?) =
                 CachedData(RecipePage(emptyList()))
             override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(emptyList()))
             override suspend fun getRecipeDetail(id: String, servings: Int?): CachedData<RecipeDetail> {
@@ -304,7 +305,7 @@ class ViewModelsAndRepositoriesTest {
         var shouldFail = true
         val recipeRepo = object : RecipeRepository {
             override val knownRecipes = MutableStateFlow<Map<String, RecipeSummary>>(emptyMap())
-            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int) =
+            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int, scope: String?) =
                 CachedData(RecipePage(emptyList()))
             override suspend fun getRecipesByIds(ids: List<String>): CachedData<RecipeBatchResult> {
                 if (shouldFail) {
@@ -335,17 +336,19 @@ class ViewModelsAndRepositoriesTest {
         val pork = RecipeSummary("pork", "Thịt kho trứng")
         val soup = RecipeSummary("soup", "Canh rau ngót")
         var failSearch = false
-        val requests = mutableListOf<Pair<String, List<String>?>>()
+        val requests = mutableListOf<Triple<String, List<String>?, String?>>()
         val repo = object : RecipeRepository {
             override val knownRecipes = MutableStateFlow(mapOf("pork" to pork, "soup" to soup))
             override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(listOf(pork, soup), emptyList()))
             override suspend fun getRecipeDetail(id: String, servings: Int?) = throw UnsupportedOperationException()
-            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int): CachedData<RecipePage> {
-                requests += query to ids
+            override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int, scope: String?): CachedData<RecipePage> {
+                requests += Triple(query, ids, scope)
                 if (failSearch) throw AppException(AppError(AppErrorKind.Offline, userMessage = "Offline", isOffline = true))
                 if (query == "slow") delay(1000)
-                val result = if (query == "nuoc dua") pork else soup
-                return CachedData(RecipePage(listOf(result, RecipeSummary("unsaved", "Unrelated"))))
+                return when (query) {
+                    "nuoc dua" -> CachedData(RecipePage(listOf(pork, RecipeSummary("unsaved", "Unrelated")), total = 1, matchedScope = "ingredient"))
+                    else -> CachedData(RecipePage(listOf(soup, RecipeSummary("unsaved", "Unrelated")), total = 1, matchedScope = "title"))
+                }
             }
         }
         val vm = NotebookViewModel(kitchen, repo)
@@ -353,13 +356,16 @@ class ViewModelsAndRepositoriesTest {
         vm.onQueryChange("nuoc dua")
         advanceUntilIdle()
         assertEquals(listOf("pork"), vm.uiState.value.filteredRecipes.map { it.id })
+        assertEquals("ingredient", vm.uiState.value.matchedScope)
         assertEquals(listOf("pork", "soup"), requests.last().second)
+        assertEquals("auto", requests.last().third)
         vm.onQueryChange("slow")
         advanceTimeBy(400)
         vm.onQueryChange("canh")
         advanceUntilIdle()
         assertEquals("canh", vm.uiState.value.query)
         assertEquals(listOf("soup"), vm.uiState.value.filteredRecipes.map { it.id })
+        assertEquals("title", vm.uiState.value.matchedScope)
         failSearch = true
         vm.onQueryChange("offline")
         advanceUntilIdle()
@@ -369,7 +375,125 @@ class ViewModelsAndRepositoriesTest {
         vm.onQueryChange("")
         advanceUntilIdle()
         assertNull(vm.uiState.value.error)
+        assertNull(vm.uiState.value.matchedScope)
         assertEquals(2, vm.uiState.value.filteredRecipes.size)
         assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun discoverScopeChangeResetsCursorAndDraftPreviewUsesSameScope() = runTest(testDispatcher) {
+        val seenCalls = mutableListOf<Triple<String, String?, String?>>()
+        val repo = object : RecipeRepository {
+            override val knownRecipes = MutableStateFlow<Map<String, RecipeSummary>>(emptyMap())
+            override suspend fun getRecipes(
+                query: String, category: String?, maxMinutes: Int?, ids: List<String>?,
+                sort: String, cursor: String?, pageSize: Int, scope: String?,
+            ): CachedData<RecipePage> {
+                seenCalls += Triple(query, scope, cursor)
+                return when (scope) {
+                    "ingredient" -> CachedData(
+                        RecipePage(
+                            items = listOf(RecipeSummary("r1", "Gà kho me"), RecipeSummary("r2", "Rau muống xào tỏi")),
+                            nextCursor = null,
+                            total = 2,
+                            matchedScope = "ingredient",
+                        ),
+                    )
+                    else -> CachedData(
+                        RecipePage(
+                            items = listOf(RecipeSummary("r2", "Rau muống xào tỏi")),
+                            nextCursor = "c2",
+                            total = 1,
+                            matchedScope = if (query.isNotBlank()) "title" else null,
+                        ),
+                    )
+                }
+            }
+            override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(emptyList()))
+            override suspend fun getRecipeDetail(id: String, servings: Int?) = throw UnsupportedOperationException()
+        }
+        val vm = DiscoverViewModel(repo, FakeKitchenRepo())
+        advanceUntilIdle()
+        vm.onQueryChange("tỏi")
+        advanceUntilIdle()
+        assertEquals("title", vm.uiState.value.matchedScope)
+        assertEquals("c2", vm.uiState.value.nextCursor)
+
+        vm.onScopeChange(RecipeSearchScope.Ingredient)
+        vm.onDraftFilterChange(RecipeFilters(maxMinutes = 30))
+        advanceUntilIdle()
+        assertEquals("ingredient", vm.uiState.value.matchedScope)
+        assertNull(vm.uiState.value.nextCursor)
+        assertEquals(2, vm.uiState.value.draftPreviewCount)
+        assertTrue(seenCalls.any { it.first == "tỏi" && it.second == "ingredient" && it.third == null })
+    }
+
+    @Test
+    fun notebookSearchWithMoreThan40SavedIdsMergesByRankKeyAndDefersFallback() = runTest(testDispatcher) {
+        val ids = (1..41).map { "r$it" }
+        val allRecipes = ids.map { RecipeSummary(it, "Món $it") }
+        val kitchen = FakeKitchenRepo(GuestKitchen(savedIds = ids))
+        val requestedScopes = mutableListOf<String?>()
+        val repo = object : RecipeRepository {
+            override val knownRecipes = MutableStateFlow(allRecipes.associateBy { it.id })
+            override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(allRecipes, emptyList()))
+            override suspend fun getRecipeDetail(id: String, servings: Int?) = throw UnsupportedOperationException()
+            override suspend fun getRecipes(
+                query: String, category: String?, maxMinutes: Int?, ids: List<String>?,
+                sort: String, cursor: String?, pageSize: Int, scope: String?,
+            ): CachedData<RecipePage> {
+                requestedScopes += scope
+                val idSet = ids.orEmpty().toSet()
+                val matches = mutableListOf<RecipeSummary>()
+                // r1 is in chunk 1 with weaker rankKey; r41 is in chunk 2 with exact-title rankKey.
+                if (scope == "auto") {
+                    if ("r1" in idSet) {
+                        matches += RecipeSummary("r1", "Thịt ba chỉ kho trứng", rankKey = "0|00|03|00|00|0002|0000|0003|02147483649|r1")
+                    }
+                    if ("r41" in idSet) {
+                        matches += RecipeSummary("r41", "Thịt kho", rankKey = "0|00|00|00|00|0000|0000|0000|02147483678|r41")
+                    }
+                }
+                return CachedData(RecipePage(matches, total = matches.size, matchedScope = if (matches.isNotEmpty()) "title" else null))
+            }
+        }
+        val vm = NotebookViewModel(kitchen, repo)
+        advanceUntilIdle()
+        vm.onQueryChange("thịt kho")
+        advanceUntilIdle()
+        assertEquals(listOf("r41", "r1"), vm.uiState.value.filteredRecipes.map { it.id })
+        assertEquals("title", vm.uiState.value.matchedScope)
+        assertTrue(requestedScopes.all { it == "auto" })
+
+        // Verify cross-chunk auto fallback: chunk 1 has ingredient match, chunk 2 HAS a title match.
+        // Must return ONLY chunk 2's title match globally and never leak chunk 1's ingredient match!
+        requestedScopes.clear()
+        val crossChunkRepo = object : RecipeRepository {
+            override val knownRecipes = MutableStateFlow(allRecipes.associateBy { it.id })
+            override suspend fun getRecipesByIds(ids: List<String>) = CachedData(RecipeBatchResult(allRecipes, emptyList()))
+            override suspend fun getRecipeDetail(id: String, servings: Int?) = throw UnsupportedOperationException()
+            override suspend fun getRecipes(
+                query: String, category: String?, maxMinutes: Int?, ids: List<String>?,
+                sort: String, cursor: String?, pageSize: Int, scope: String?,
+            ): CachedData<RecipePage> {
+                requestedScopes += scope
+                val idSet = ids.orEmpty().toSet()
+                val (matches, matched) = if (scope == "auto" && "r41" in idSet) {
+                    listOf(RecipeSummary("r41", "Thịt kho", rankKey = "0|00|00|00|00|0000|0000|0000|02147483678|r41")) to "title"
+                } else if (scope == "auto" && "r1" in idSet) {
+                    listOf(RecipeSummary("r1", "Canh khác", rankKey = "1|00|00|00|00|0000|0000|0000|02147483649|r1")) to "ingredient"
+                } else {
+                    emptyList<RecipeSummary>() to null
+                }
+                return CachedData(RecipePage(matches, total = matches.size, matchedScope = matched))
+            }
+        }
+        val vm2 = NotebookViewModel(kitchen, crossChunkRepo)
+        advanceUntilIdle()
+        vm2.onQueryChange("thịt kho")
+        advanceUntilIdle()
+        assertEquals(listOf("r41"), vm2.uiState.value.filteredRecipes.map { it.id })
+        assertEquals("title", vm2.uiState.value.matchedScope)
+        assertTrue(requestedScopes.none { it == "ingredient" })
     }
 }

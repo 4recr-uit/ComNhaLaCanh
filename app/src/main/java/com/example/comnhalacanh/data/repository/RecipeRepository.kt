@@ -13,7 +13,9 @@ import com.example.comnhalacanh.domain.model.CachedData
 import com.example.comnhalacanh.domain.model.RecipeBatchResult
 import com.example.comnhalacanh.domain.model.RecipeDetail
 import com.example.comnhalacanh.domain.model.RecipePage
+import com.example.comnhalacanh.domain.model.RecipeSearchScope
 import com.example.comnhalacanh.domain.model.RecipeSummary
+import com.example.comnhalacanh.ui.discover.LocalRecipeSearchMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,9 +28,30 @@ import java.util.Locale
 
 private val noOfflineChanges = MutableStateFlow(0L).asStateFlow()
 
+data class OfflinePartialSearchResult(
+    val page: RecipePage,
+    val missingIngredientCount: Int = 0,
+)
+
 interface RecipeRepository {
     val offlineRevision: StateFlow<Long> get() = noOfflineChanges
-    suspend fun searchSavedRecipesLocally(ids: List<String>, query: String): CachedData<List<RecipeSummary>>? = null
+    suspend fun searchSavedRecipesLocally(
+        ids: List<String>,
+        query: String,
+        scope: RecipeSearchScope = RecipeSearchScope.Auto,
+    ): CachedData<RecipePage>? = null
+    suspend fun searchSavedRecipesOfflinePartial(
+        summaries: List<RecipeSummary>,
+        query: String,
+        scope: RecipeSearchScope = RecipeSearchScope.Auto,
+    ): CachedData<RecipePage>? = null
+    suspend fun searchSavedRecipesOfflinePartialWithCoverage(
+        summaries: List<RecipeSummary>,
+        query: String,
+        scope: RecipeSearchScope = RecipeSearchScope.Auto,
+    ): CachedData<OfflinePartialSearchResult>? = searchSavedRecipesOfflinePartial(summaries, query, scope)?.let {
+        CachedData(OfflinePartialSearchResult(page = it.data, missingIngredientCount = 0), isFromCache = it.isFromCache)
+    }
     val knownRecipes: StateFlow<Map<String, RecipeSummary>>
     suspend fun getRecipes(
         query: String = "",
@@ -38,6 +61,7 @@ interface RecipeRepository {
         sort: String = "editorial",
         cursor: String? = null,
         pageSize: Int = 20,
+        scope: String? = null,
     ): CachedData<RecipePage>
 
     suspend fun getRecipesByIds(ids: List<String>): CachedData<RecipeBatchResult>
@@ -63,11 +87,13 @@ class DefaultRecipeRepository(
         sort: String,
         cursor: String?,
         pageSize: Int,
+        scope: String?,
     ): CachedData<RecipePage> {
         if (ids != null && ids.isEmpty()) {
             return CachedData(RecipePage(emptyList(), null, 0), isFromCache = false)
         }
         val cleanQuery = query.trim().takeIf { it.isNotEmpty() }
+        val cleanScope = if (cleanQuery != null) scope?.takeIf { it.isNotBlank() } else null
         val cleanCategory = category?.takeIf { it.isNotBlank() && it != "all" }
         val cleanMaxMinutes = maxMinutes?.takeIf { it > 0 }
         val idsParam = ids?.distinct()?.takeIf { it.isNotEmpty() }?.joinToString(",")
@@ -82,6 +108,7 @@ class DefaultRecipeRepository(
             val dto = ApiErrorParser.safeApiCall {
                 api.listRecipes(
                     query = cleanQuery,
+                    scope = cleanScope,
                     category = cleanCategory,
                     maxMinutes = cleanMaxMinutes,
                     ids = idsParam,
@@ -148,7 +175,13 @@ class DefaultRecipeRepository(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: AppException) {
-            val cachedMap = cache.loadRecipeSummariesByIds(distinctIds) + downloaded
+            val cachedDetails = withContext(Dispatchers.IO) {
+                distinctIds.mapNotNull { id ->
+                    if (id in downloaded) return@mapNotNull null
+                    cache.loadRecipeDetail(id, null)?.takeIf { it.id == id }?.toSummary()?.let { id to it }
+                }.toMap()
+            }
+            val cachedMap = cache.loadRecipeSummariesByIds(distinctIds) + cachedDetails + downloaded
             if (e.error.isOffline && cachedMap.isNotEmpty()) {
                 val ordered = distinctIds.mapNotNull { cachedMap[it] }
                 recordSummaries(ordered)
@@ -190,17 +223,49 @@ class DefaultRecipeRepository(
         }
     }
 
-    override suspend fun searchSavedRecipesLocally(ids: List<String>, query: String): CachedData<List<RecipeSummary>>? = withContext(Dispatchers.IO) {
+    override suspend fun searchSavedRecipesLocally(
+        ids: List<String>,
+        query: String,
+        scope: RecipeSearchScope,
+    ): CachedData<RecipePage>? = withContext(Dispatchers.IO) {
         if (offline == null) return@withContext null
         val details = ids.map { offline.read(it) ?: return@withContext null }
-        fun normalized(value: String) = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").replace('đ', 'd')
-        val terms = normalized(query).trim().split(Regex("\\s+")).filter(String::isNotBlank)
-        val matched = details.filter { detail ->
-            val text = normalized(listOf(detail.title, detail.summary, detail.ingredients.joinToString(" ") { it.displayName }).joinToString(" "))
-            terms.all { it in text }
+        CachedData(LocalRecipeSearchMatcher.search(details, query, scope), isFromCache = true)
+    }
+
+    override suspend fun searchSavedRecipesOfflinePartial(
+        summaries: List<RecipeSummary>,
+        query: String,
+        scope: RecipeSearchScope,
+    ): CachedData<RecipePage>? = searchSavedRecipesOfflinePartialWithCoverage(summaries, query, scope)?.let {
+        CachedData(data = it.data.page, isFromCache = it.isFromCache)
+    }
+
+    override suspend fun searchSavedRecipesOfflinePartialWithCoverage(
+        summaries: List<RecipeSummary>,
+        query: String,
+        scope: RecipeSearchScope,
+    ): CachedData<OfflinePartialSearchResult>? = withContext(Dispatchers.IO) {
+        if (summaries.isEmpty()) return@withContext null
+        var missingIngredientCount = 0
+        val detailsById = buildMap<String, RecipeDetail> {
+            summaries.forEach { s ->
+                val detail = offline?.read(s.id)
+                    ?: cache.loadRecipeDetail(s.id, null)?.takeIf { it.id == s.id }
+                if (detail != null) {
+                    put(s.id, detail)
+                } else {
+                    missingIngredientCount++
+                }
+            }
         }
-        CachedData(matched.map { it.toSummary() }, isFromCache = true)
+        CachedData(
+            data = OfflinePartialSearchResult(
+                page = LocalRecipeSearchMatcher.searchMixed(summaries, detailsById, query, scope),
+                missingIngredientCount = missingIngredientCount,
+            ),
+            isFromCache = true,
+        )
     }
 
     private fun recordSummaries(items: List<RecipeSummary>) {

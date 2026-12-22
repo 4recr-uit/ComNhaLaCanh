@@ -26,7 +26,7 @@ class OfflineRecipeViewModelTest {
     private fun repository(load: suspend (Int?) -> CachedData<RecipeDetail>) = object : RecipeRepository {
         override val knownRecipes = MutableStateFlow(emptyMap<String, RecipeSummary>())
         override suspend fun getRecipeDetail(id: String, servings: Int?) = load(servings)
-        override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int) = error("Not used")
+        override suspend fun getRecipes(query: String, category: String?, maxMinutes: Int?, ids: List<String>?, sort: String, cursor: String?, pageSize: Int, scope: String?) = error("Not used")
         override suspend fun getRecipesByIds(ids: List<String>) = error("Not used")
     }
 
