@@ -162,19 +162,26 @@ fun AiChatScreen(
                     }
                 }
                 item("reply_${turn.id}") {
+                    // While text streams in, no polite live region: TalkBack would re-read on every chunk.
+                    val streaming = turn.status == ChatTurnStatus.Pending && turn.replyText.isNotBlank()
                     Column(
-                        Modifier.fillMaxWidth().testTag("ai_reply_${turn.id}").semantics { liveRegion = LiveRegionMode.Polite },
+                        Modifier.fillMaxWidth().testTag("ai_reply_${turn.id}").semantics { if (!streaming) liveRegion = LiveRegionMode.Polite },
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(stringResource(R.string.ai_assistant), color = BrandTerracotta, style = MaterialTheme.typography.labelSmall)
                         when (turn.status) {
-                            ChatTurnStatus.Pending -> Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.testTag("ai_loading"),
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = BrandTerracotta)
-                                Text(stringResource(R.string.ai_replying), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            ChatTurnStatus.Pending -> {
+                                if (streaming) {
+                                    Text(turn.replyText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("ai_streaming_text"))
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.testTag("ai_loading"),
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = BrandTerracotta)
+                                    Text(stringResource(R.string.ai_replying), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                }
                             }
                             ChatTurnStatus.Unavailable -> {
                                 val err = turn.error

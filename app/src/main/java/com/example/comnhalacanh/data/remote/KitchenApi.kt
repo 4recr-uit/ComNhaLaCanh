@@ -8,12 +8,16 @@ import com.example.comnhalacanh.data.remote.dto.RecipeDetailDto
 import com.example.comnhalacanh.data.remote.dto.RecipePageDto
 import com.example.comnhalacanh.data.remote.dto.RecommendationRequestDto
 import com.example.comnhalacanh.data.remote.dto.RecommendationResponseDto
+import okhttp3.ResponseBody
+import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface KitchenApi {
     @GET("healthz")
@@ -58,4 +62,13 @@ interface ChatApi {
         @Body request: ChatRequestDto,
         @Header("Authorization") authorization: String,
     ): ChatResponseDto
+
+    /** Same request as [sendChat], asking for `text/event-stream`. Never auto-retried (chatOkHttpClient). */
+    @Streaming
+    @Headers("Accept: text/event-stream")
+    @POST("v1/chat")
+    fun streamChat(
+        @Body request: ChatRequestDto,
+        @Header("Authorization") authorization: String,
+    ): Call<ResponseBody>
 }
