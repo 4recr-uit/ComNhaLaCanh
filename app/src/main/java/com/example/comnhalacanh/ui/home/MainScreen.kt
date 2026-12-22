@@ -512,17 +512,14 @@ fun MainScreen(
                     state = homeList,
                     modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("main_list"),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item("greeting") {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(48.dp)) {
-                                Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(12.dp), tint = BrandTerracotta)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(40.dp)) {
+                                Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(10.dp), tint = BrandTerracotta)
                             }
-                            Column {
-                                Text(stringResource(R.string.home_greeting), style = MaterialTheme.typography.titleSmall)
-                                Text(stringResource(R.string.home_question), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                            }
+                            Text(stringResource(R.string.home_question), style = MaterialTheme.typography.titleSmall, color = TextCocoa)
                         }
                     }
                     item("hero") {
@@ -535,20 +532,13 @@ fun MainScreen(
                     }
                     item("taste") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SectionTitle(R.string.home_taste_title, if (tastes.isEmpty) null else R.string.home_taste_edit) { tasteEditor = true }
+                            SectionTitle(R.string.home_taste_title, R.string.home_taste_edit) { tasteEditor = true }
                             if (tastes.isEmpty) {
-                                Surface(color = SurfaceBeige, shape = MaterialTheme.shapes.large) {
-                                    Column(Modifier.padding(16.dp)) {
-                                        Text(stringResource(R.string.home_taste_empty), style = MaterialTheme.typography.labelMedium)
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(stringResource(R.string.home_taste_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                                        TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
-                                            Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(stringResource(R.string.home_taste_action))
-                                        }
+                                TextButton(onClick = { tasteEditor = true }, modifier = Modifier.testTag("choose_taste")) {
+                                    Icon(painterResource(R.drawable.ic_leaf), null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.home_taste_action))
                                     }
-                                }
                             } else {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     tastes.summaryLabels.forEach { taste ->
@@ -564,7 +554,6 @@ fun MainScreen(
                             SectionTitle(if (general) R.string.home_suggestions else R.string.kitchen_matches, R.string.home_see_all) {
                                 if (general) tab = MainTab.Discover else fridge = FridgeRoute.Suggestions
                             }
-                            Text(stringResource(R.string.home_suggestions_subtitle), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         }
                     }
                     if (homeState.isFromCache) {

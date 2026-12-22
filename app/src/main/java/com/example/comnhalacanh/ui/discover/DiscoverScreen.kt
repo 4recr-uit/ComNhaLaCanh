@@ -102,11 +102,7 @@ fun DiscoverScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item("heading") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.discover_eyebrow), style = MaterialTheme.typography.labelSmall, color = BrandTerracotta)
-                Text(stringResource(R.string.discover_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.discover_intro), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            }
+            Text(stringResource(R.string.discover_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
         item("search") {
             OutlinedTextField(
