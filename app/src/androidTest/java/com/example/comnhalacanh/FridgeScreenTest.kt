@@ -76,6 +76,23 @@ class FridgeScreenTest {
         compose.onNodeWithText("2,5 quả").assertIsDisplayed()
     }
 
+    @Test fun basicSeasoningsAddOnlyCheckedMissingItems() {
+        compose.setContent { ComNhaLaCanhTheme { MainScreen(container = FakeTestContainer()) } }
+        openFridge()
+
+        compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_add_basics"))
+        compose.onNodeWithTag("fridge_add_basics").performClick()
+        compose.onNodeWithTag("basic_tieu").performClick()
+        compose.onNodeWithTag("fridge_basics_confirm").performClick()
+
+        // Rows are lazy, so scroll to each one; the count on Home proves the unchecked one was not added.
+        listOf("nuoc-mam", "muoi", "duong", "dau-an", "toi", "hanh-tim", "hanh-la").forEach { id ->
+            compose.onNodeWithTag("fridge_content").performScrollToNode(hasTestTag("fridge_edit_$id"))
+        }
+        compose.onNodeWithTag("fridge_back").performClick()
+        compose.onNodeWithText("7 nguyên liệu cho 2 người").assertExists()
+    }
+
     @Test fun screenRemainsReachableAt320DpAndLargeText() {
         compose.setContent {
             Box(Modifier.width(320.dp).height(800.dp)) {

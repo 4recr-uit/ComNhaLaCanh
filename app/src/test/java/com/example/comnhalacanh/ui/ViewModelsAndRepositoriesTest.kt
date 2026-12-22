@@ -1,6 +1,8 @@
 package com.example.comnhalacanh.ui
 
+import com.example.comnhalacanh.data.CanonicalIngredientIds
 import com.example.comnhalacanh.data.GuestKitchen
+import com.example.comnhalacanh.data.local.SeedFallbackCatalog
 import com.example.comnhalacanh.data.repository.ChatRepository
 import com.example.comnhalacanh.data.repository.IngredientRepository
 import com.example.comnhalacanh.data.repository.KitchenRepository
@@ -32,6 +34,7 @@ import com.example.comnhalacanh.ui.fridge.FridgeViewModel
 import com.example.comnhalacanh.ui.fridge.IngredientSearchState
 import com.example.comnhalacanh.ui.fridge.PantryItem
 import com.example.comnhalacanh.ui.fridge.SuggestionViewModel
+import com.example.comnhalacanh.ui.home.HomeViewModel
 import com.example.comnhalacanh.ui.notebook.NotebookViewModel
 import com.example.comnhalacanh.ui.profile.TastePreferences
 import com.example.comnhalacanh.ui.recipe.RecipeDetailViewModel
@@ -53,10 +56,24 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
+private class FakeIngredientRepo(snapshot: Map<String, IngredientCatalogItem> = emptyMap()) : IngredientRepository {
+    override val catalogSnapshot = MutableStateFlow(snapshot)
+    override suspend fun searchIngredients(query: String, limit: Int): CachedData<List<IngredientCatalogItem>> =
+        CachedData(emptyList())
+}
+
 private class FakeKitchenRepo(initial: GuestKitchen = GuestKitchen()) : KitchenRepository {
     private val _kitchen = MutableStateFlow(initial)
     override val kitchen: StateFlow<GuestKitchen> = _kitchen.asStateFlow()
+    var migrateCalls = 0
+        private set
     override fun updateItems(items: List<PantryItem>) { _kitchen.update { it.copy(items = items) } }
+    override fun migrateToCanonicalIds() {
+        migrateCalls++
+        val current = _kitchen.value.items
+        val migrated = CanonicalIngredientIds.migrate(current)
+        if (migrated != current) _kitchen.update { it.copy(items = migrated) }
+    }
     override fun upsertItem(item: PantryItem) {}
     override fun removeItem(ingredientId: String) {}
     override fun updateServings(servings: Int) { _kitchen.update { it.copy(servings = servings) } }
@@ -101,7 +118,7 @@ class ViewModelsAndRepositoriesTest {
                 return CachedData(listOf(IngredientCatalogItem(id = "dau-hu-trang", name = "Đậu hũ trắng")))
             }
         }
-        val vm = FridgeViewModel(repo)
+        val vm = FridgeViewModel(repo, FakeKitchenRepo())
         advanceUntilIdle()
         queries.clear()
 
@@ -495,5 +512,114 @@ class ViewModelsAndRepositoriesTest {
         assertEquals(listOf("r41"), vm2.uiState.value.filteredRecipes.map { it.id })
         assertEquals("title", vm2.uiState.value.matchedScope)
         assertTrue(requestedScopes.none { it == "ingredient" })
+    }
+
+    @Test
+    fun fridgeCanonicalCatalogMigratesPantryAndResolvesChipsAndBasics() = runTest(testDispatcher) {
+        val canonical = mapOf(
+            "ing-a072a0284dae" to IngredientCatalogItem("ing-a072a0284dae", "Thịt ba chỉ", defaultUnit = "g"),
+            "ing-2c79bf90c1dd" to IngredientCatalogItem("ing-2c79bf90c1dd", "Nước mắm", stateLabel = "Đóng chai"),
+        )
+        val kitchen = FakeKitchenRepo(GuestKitchen(items = listOf(PantryItem("thit-ba-chi", 300.0, "g"))))
+        val vm = FridgeViewModel(FakeIngredientRepo(canonical), kitchen)
+        advanceUntilIdle()
+
+        assertEquals(listOf("ing-a072a0284dae"), kitchen.kitchen.value.items.map { it.ingredientId })
+        assertEquals(300.0, kitchen.kitchen.value.items.single().quantity!!, 0.001)
+        val state = vm.uiState.value
+        assertEquals(
+            listOf("ing-a072a0284dae", "ing-7018987212d6", "ing-eb577d4dc426", "ing-f0bbffdd1d47", "ing-93a87710f168", "ing-2b941607b627"),
+            state.quickAddIngredients.map { it.id },
+        )
+        assertEquals(
+            listOf("ing-2c79bf90c1dd", "ing-8ecf82a44066", "ing-01ec403e2ea2", "ing-01e5e9881960", "ing-e9a0dc8f9017", "ing-617715c8e254", "ing-c9a0be549bd6", "ing-2b941607b627"),
+            state.basicSeasonings.map { it.id },
+        )
+        assertTrue(state.catalogById.keys.containsAll(state.quickAddIngredients.map { it.id } + state.basicSeasonings.map { it.id }))
+        assertEquals("Nước mắm", state.catalogById["ing-2c79bf90c1dd"]!!.name)
+    }
+
+    @Test
+    fun fridgeSlugOnlyCatalogLeavesPantryAndChipsUnchanged() = runTest(testDispatcher) {
+        val kitchen = FakeKitchenRepo(GuestKitchen(items = listOf(PantryItem("thit-ba-chi", 300.0, "g"))))
+        val vm = FridgeViewModel(FakeIngredientRepo(SeedFallbackCatalog.byId), kitchen)
+        advanceUntilIdle()
+
+        assertEquals(0, kitchen.migrateCalls)
+        assertEquals(listOf("thit-ba-chi"), kitchen.kitchen.value.items.map { it.ingredientId })
+        assertEquals(SeedFallbackCatalog.quickAddIds, vm.uiState.value.quickAddIngredients.map { it.id })
+        assertEquals(SeedFallbackCatalog.basicSeasoningIds, vm.uiState.value.basicSeasonings.map { it.id })
+    }
+
+    @Test
+    fun fridgeUnmergeableSlugStaysSeparateAndMigrationTerminates() = runTest(testDispatcher) {
+        val canonical = mapOf(
+            "ing-a072a0284dae" to IngredientCatalogItem("ing-a072a0284dae", "Thịt ba chỉ", defaultUnit = "g"),
+        )
+        val kitchen = FakeKitchenRepo(
+            GuestKitchen(
+                items = listOf(
+                    PantryItem("thit-ba-chi", 300.0, "g"),
+                    PantryItem("ing-a072a0284dae", 2.0, "kg"),
+                ),
+            ),
+        )
+        FridgeViewModel(FakeIngredientRepo(canonical), kitchen)
+        advanceUntilIdle()
+
+        assertEquals(listOf("thit-ba-chi", "ing-a072a0284dae"), kitchen.kitchen.value.items.map { it.ingredientId })
+        assertTrue(kitchen.migrateCalls <= 2)
+    }
+
+    @Test
+    fun homeAndSuggestionShareOneRecommendationRequestAndHomeKeepsMatchesWhileLoading() = runTest(testDispatcher) {
+        val kitchen = FakeKitchenRepo(GuestKitchen(items = listOf(PantryItem("thit-ba-chi", 300.0, "g")), servings = 4))
+        val calls = mutableListOf<Int>()
+        var delayMs = 0L
+        var failNext = false
+        val recRepo = object : RecommendationRepository {
+            override suspend fun getRecommendations(
+                pantry: List<PantryItem>, servings: Int, maxMinutes: Int?, taste: TastePreferences, category: String?,
+            ): CachedData<RecommendationResult> {
+                calls += servings
+                if (delayMs > 0) delay(delayMs)
+                if (failNext) throw AppException(AppError(AppErrorKind.Offline, userMessage = "Offline", isOffline = true))
+                val match = RecipeRecommendationMatch(
+                    recipe = RecipeSummary("thit-kho-trung", "Thịt kho trứng"),
+                    group = MatchGroup.NeedMore,
+                    servings = servings,
+                    reason = "",
+                    matchedMainCount = 1,
+                    totalMainCount = 3,
+                    missingItems = emptyList(),
+                    unknownItems = emptyList(),
+                    seasoningNotes = emptyList(),
+                )
+                return CachedData(
+                    RecommendationResult(servings, false, false, "", emptyList(), emptyList(), listOf(match), emptyList()),
+                )
+            }
+        }
+        val suggestion = SuggestionViewModel(kitchen, recRepo)
+        val home = HomeViewModel(suggestion.uiState, suggestion::retry, FakeIngredientRepo())
+        advanceUntilIdle()
+        assertEquals(listOf(4), calls)
+        assertEquals(listOf("thit-kho-trung"), home.uiState.value.matches.map { it.recipe.id })
+
+        delayMs = 1000L
+        kitchen.updateServings(3)
+        advanceTimeBy(100)
+        assertEquals(listOf(4, 3), calls)
+        assertTrue(home.uiState.value.isLoading)
+        assertEquals(listOf("thit-kho-trung"), home.uiState.value.matches.map { it.recipe.id })
+        advanceUntilIdle()
+        assertFalse(home.uiState.value.isLoading)
+
+        failNext = true
+        kitchen.updateServings(2)
+        advanceUntilIdle()
+        assertEquals(listOf(4, 3, 2), calls)
+        assertTrue(home.uiState.value.matches.isEmpty())
+        assertNotNull(home.uiState.value.error)
     }
 }

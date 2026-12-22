@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -19,12 +20,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.example.comnhalacanh.R
+import com.example.comnhalacanh.data.CanonicalIngredientIds
 import com.example.comnhalacanh.data.mapper.UnitMapper
 import com.example.comnhalacanh.domain.model.IngredientCatalogItem
 import com.example.comnhalacanh.ui.components.BrandPrimaryButton
@@ -50,6 +53,9 @@ fun FridgeScreen(
 ) {
     var editingIngredient by remember { mutableStateOf<IngredientCatalogItem?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showBasics by rememberSaveable { mutableStateOf(false) }
+    var uncheckedBasics by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    val missingBasics = uiState.basicSeasonings.filter { items.indexOfSameIngredient(it.id) < 0 }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val snackbar = remember { SnackbarHostState() }
@@ -59,7 +65,7 @@ fun FridgeScreen(
     val resolvedEditing = editingIngredient
         ?: editingId?.let { id ->
             uiState.catalogById[id]
-                ?: items.firstOrNull { it.ingredientId == id }?.let { pantry ->
+                ?: items.getOrNull(items.indexOfSameIngredient(id))?.let { pantry ->
                     IngredientCatalogItem(
                         id = pantry.ingredientId,
                         name = pantry.displayName ?: pantry.ingredientId,
@@ -82,17 +88,33 @@ fun FridgeScreen(
     if (resolvedEditing != null) {
         IngredientDialog(
             ingredient = resolvedEditing,
-            existing = items.firstOrNull { it.ingredientId == resolvedEditing.id },
+            existing = items.getOrNull(items.indexOfSameIngredient(resolvedEditing.id)),
             onDismiss = {
                 editingIngredient = null
                 editingId = null
             },
             onSave = { updated ->
-                val index = items.indexOfFirst { it.ingredientId == updated.ingredientId }
-                onItemsChange(if (index < 0) items + updated else items.toMutableList().apply { set(index, updated) })
+                val index = items.indexOfSameIngredient(updated.ingredientId)
+                onItemsChange(
+                    if (index < 0) items + updated
+                    else items.toMutableList().apply { set(index, updated.copy(ingredientId = items[index].ingredientId)) },
+                )
                 editingIngredient = null
                 editingId = null
                 onSearchQueryChange("")
+            },
+        )
+    }
+
+    if (showBasics) {
+        BasicSeasoningsDialog(
+            missing = missingBasics,
+            unchecked = uncheckedBasics,
+            onUncheckedChange = { uncheckedBasics = it },
+            onDismiss = { showBasics = false },
+            onConfirm = { chosen ->
+                onItemsChange(items + chosen.map(IngredientCatalogItem::toBasicPantryItem))
+                showBasics = false
             },
         )
     }
@@ -175,6 +197,15 @@ fun FridgeScreen(
                                     )
                                 }
                             }
+                            if (missingBasics.isNotEmpty()) {
+                                TextButton(
+                                    onClick = {
+                                        uncheckedBasics = emptyList()
+                                        showBasics = true
+                                    },
+                                    modifier = Modifier.testTag("fridge_add_basics"),
+                                ) { Text(stringResource(R.string.fridge_add_basics)) }
+                            }
                         }
                     }
                 }
@@ -212,7 +243,7 @@ fun FridgeScreen(
                         }
                     }
                     items(searchState.items, key = { "option_" + it.id }) { ingredient ->
-                        val exists = items.any { it.ingredientId == ingredient.id }
+                        val exists = items.indexOfSameIngredient(ingredient.id) >= 0
                         OutlinedButton(
                             onClick = { editIngredient(ingredient) },
                             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("fridge_add_${ingredient.id}"),
@@ -426,5 +457,70 @@ private fun IngredientDialog(
             TextButton(onClick = ::save, modifier = Modifier.testTag("fridge_save")) { Text(stringResource(R.string.fridge_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.fridge_cancel)) } },
+    )
+}
+
+/** Exact ingredient ID first, then an equivalent slug/canonical entry. */
+private fun List<PantryItem>.indexOfSameIngredient(ingredientId: String): Int {
+    val exact = indexOfFirst { it.ingredientId == ingredientId }
+    return if (exact >= 0) exact else indexOfFirst { CanonicalIngredientIds.sameIngredient(it.ingredientId, ingredientId) }
+}
+
+private fun IngredientCatalogItem.toBasicPantryItem(): PantryItem = PantryItem(
+    ingredientId = id,
+    quantity = null,
+    unit = UnitMapper.toCanonicalCode(defaultUnit),
+    displayName = name,
+    stateLabel = stateLabel.takeIf { it.isNotBlank() },
+    supportedUnits = supportedUnits.map(UnitMapper::toCanonicalCode).filter(String::isNotBlank).distinct()
+        .ifEmpty { listOf("g") },
+)
+
+@Composable
+private fun BasicSeasoningsDialog(
+    missing: List<IngredientCatalogItem>,
+    unchecked: List<String>,
+    onUncheckedChange: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: (List<IngredientCatalogItem>) -> Unit,
+) {
+    val chosen = missing.filter { it.id !in unchecked }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.fridge_basics_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.fridge_basics_body), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                missing.forEach { ingredient ->
+                    val checked = ingredient.id !in unchecked
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = checked,
+                                role = Role.Checkbox,
+                                onValueChange = { nowChecked ->
+                                    onUncheckedChange(if (nowChecked) unchecked - ingredient.id else unchecked + ingredient.id)
+                                },
+                            )
+                            .testTag("basic_${ingredient.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(ingredient.name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(chosen) },
+                enabled = chosen.isNotEmpty(),
+                modifier = Modifier.testTag("fridge_basics_confirm"),
+            ) { Text(stringResource(R.string.fridge_basics_confirm, chosen.size)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("fridge_cancel")) { Text(stringResource(R.string.fridge_cancel)) } },
     )
 }

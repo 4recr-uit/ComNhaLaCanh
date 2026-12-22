@@ -110,11 +110,19 @@ fun MainScreen(
     val offlineStatus = notebookOffline?.status?.collectAsStateWithLifecycle()?.value
     val tastes = kitchen.tastes
 
+    val suggestionViewModel: SuggestionViewModel = viewModel(
+        factory = singleVmFactory {
+            SuggestionViewModel(
+                kitchenRepository = kitchenRepo,
+                recommendationRepository = resolvedContainer.recommendationRepository,
+            )
+        },
+    )
     val homeViewModel: HomeViewModel = viewModel(
         factory = singleVmFactory {
             HomeViewModel(
-                kitchenRepository = kitchenRepo,
-                recommendationRepository = resolvedContainer.recommendationRepository,
+                suggestions = suggestionViewModel.uiState,
+                onRetry = suggestionViewModel::retry,
                 ingredientRepository = resolvedContainer.ingredientRepository,
             )
         },
@@ -129,14 +137,9 @@ fun MainScreen(
     )
     val fridgeViewModel: FridgeViewModel = viewModel(
         factory = singleVmFactory {
-            FridgeViewModel(ingredientRepository = resolvedContainer.ingredientRepository)
-        },
-    )
-    val suggestionViewModel: SuggestionViewModel = viewModel(
-        factory = singleVmFactory {
-            SuggestionViewModel(
+            FridgeViewModel(
+                ingredientRepository = resolvedContainer.ingredientRepository,
                 kitchenRepository = kitchenRepo,
-                recommendationRepository = resolvedContainer.recommendationRepository,
             )
         },
     )
@@ -168,6 +171,7 @@ fun MainScreen(
     val resources = LocalResources.current
     var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
     var fridge by rememberSaveable { mutableStateOf<FridgeRoute?>(null) }
+    var suggestionsFromHome by rememberSaveable { mutableStateOf(false) }
     val resultsList = rememberLazyListState()
     var returnToDish by rememberSaveable { mutableStateOf(false) }
     var tasteEditor by rememberSaveable { mutableStateOf(false) }
@@ -382,6 +386,7 @@ fun MainScreen(
             onMaxMinutesChange = kitchenRepo::updateMaxMinutes,
             onSuggest = {
                 resultsList.requestScrollToItem(0)
+                suggestionsFromHome = false
                 fridge = FridgeRoute.Suggestions
             },
             onBack = { fridge = null },
@@ -396,7 +401,8 @@ fun MainScreen(
             onRetry = suggestionViewModel::retry,
             onSave = ::toggleSaved,
             onOpen = { selectedRecipeId = it.id },
-            onBack = { fridge = FridgeRoute.Edit },
+            onBack = { fridge = if (suggestionsFromHome) null else FridgeRoute.Edit },
+            onEdit = { fridge = FridgeRoute.Edit },
         )
         return
     }
@@ -527,6 +533,11 @@ fun MainScreen(
                             kitchen = kitchen,
                             catalogById = homeState.catalogById,
                             onFridge = { fridge = FridgeRoute.Edit },
+                            onSuggest = {
+                                resultsList.requestScrollToItem(0)
+                                suggestionsFromHome = true
+                                fridge = FridgeRoute.Suggestions
+                            },
                             onExplore = { tab = MainTab.Discover },
                         )
                     }
@@ -552,7 +563,12 @@ fun MainScreen(
                         Column {
                             val general = kitchen.items.isEmpty()
                             SectionTitle(if (general) R.string.home_suggestions else R.string.kitchen_matches, R.string.home_see_all) {
-                                if (general) tab = MainTab.Discover else fridge = FridgeRoute.Suggestions
+                                if (general) {
+                                    tab = MainTab.Discover
+                                } else {
+                                    suggestionsFromHome = true
+                                    fridge = FridgeRoute.Suggestions
+                                }
                             }
                         }
                     }
@@ -623,6 +639,7 @@ private fun HomeHero(
     kitchen: GuestKitchen,
     catalogById: Map<String, IngredientCatalogItem>,
     onFridge: () -> Unit,
+    onSuggest: () -> Unit,
     onExplore: () -> Unit,
 ) {
     val empty = kitchen.items.isEmpty()
@@ -652,15 +669,39 @@ private fun HomeHero(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onFridge,
-                shape = MaterialTheme.shapes.extraLarge,
-                contentPadding = PaddingValues(16.dp, 14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_fridge"),
-            ) {
-                Text(stringResource(if (empty) R.string.kitchen_add else R.string.kitchen_edit), modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(12.dp))
-                Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.size(20.dp))
+            if (empty) {
+                Button(
+                    onClick = onFridge,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(16.dp, 14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_fridge"),
+                ) {
+                    Text(stringResource(R.string.kitchen_add), modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.size(20.dp))
+                }
+            } else {
+                Button(
+                    onClick = onSuggest,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(16.dp, 14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("home_suggest"),
+                ) {
+                    Text(stringResource(R.string.fridge_suggest), modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onFridge,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(16.dp, 14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("open_fridge"),
+                ) {
+                    Text(stringResource(R.string.kitchen_edit), modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(painterResource(R.drawable.ic_arrow_right), null, modifier = Modifier.size(20.dp))
+                }
             }
             TextButton(onClick = onExplore, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(R.string.home_hero_action), color = TextCocoa)

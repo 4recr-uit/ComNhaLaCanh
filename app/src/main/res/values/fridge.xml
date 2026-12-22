@@ -34,4 +34,8 @@
     <string name="fridge_decrease_servings">Giảm khẩu phần</string>
     <string name="fridge_edit_short">Sửa</string>
     <string name="fridge_searching">Đang tìm nguyên liệu…</string>
+    <string name="fridge_add_basics">Thêm gia vị cơ bản</string>
+    <string name="fridge_basics_title">Gia vị nhà mình có</string>
+    <string name="fridge_basics_body">Bỏ chọn những thứ nhà mình không có.</string>
+    <string name="fridge_basics_confirm">Thêm %1$d gia vị</string>
 </resources>

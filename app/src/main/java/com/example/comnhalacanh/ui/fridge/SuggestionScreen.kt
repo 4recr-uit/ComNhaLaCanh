@@ -50,6 +50,7 @@ fun SuggestionScreen(
     onSave: (RecipeSummary) -> Unit,
     onOpen: (RecipeSummary) -> Unit,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     Scaffold(
@@ -79,7 +80,7 @@ fun SuggestionScreen(
                         if (kitchen.maxMinutes > 0) {
                             Text(stringResource(R.string.kitchen_limit, kitchen.maxMinutes), style = MaterialTheme.typography.bodyMedium)
                         }
-                        TextButton(onClick = onBack, modifier = Modifier.testTag("edit_fridge")) {
+                        TextButton(onClick = onEdit, modifier = Modifier.testTag("edit_fridge")) {
                             Text(stringResource(R.string.kitchen_edit))
                         }
                     }
@@ -184,6 +185,13 @@ fun MatchSummary(match: RecipeRecommendationMatch, compact: Boolean) {
                 Text(
                     match.reason.ifBlank { stringResource(R.string.kitchen_ready_for, match.servings) },
                     style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (match.group != MatchGroup.CookNow && match.totalMainCount > 0 && match.matchedMainCount > 0) {
+                Text(
+                    stringResource(R.string.kitchen_coverage, match.matchedMainCount, match.totalMainCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.testTag("match_coverage_${match.recipe.id}"),
                 )
             }
             if (match.missingItems.isNotEmpty()) {
