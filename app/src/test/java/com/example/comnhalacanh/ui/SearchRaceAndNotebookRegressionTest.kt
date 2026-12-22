@@ -612,9 +612,9 @@ class SearchRaceAndNotebookRegressionTest {
         val ck = com.example.comnhalacanh.ui.discover.LocalRecipeSearchMatcher.search(dataset, "ca kho", RecipeSearchScope.Auto)
         assertEquals("ca-kho", ck.items.first().id)
 
-        // "canh kho qua" uses relaxed fallback when zero strict matches exist
+        // "canh kho qua" matches as a strong contextual title phrase (strict_title)
         val ckq = com.example.comnhalacanh.ui.discover.LocalRecipeSearchMatcher.search(dataset, "canh kho qua", RecipeSearchScope.Auto)
-        assertEquals("relaxed_title", ckq.matchStage)
+        assertEquals("strict_title", ckq.matchStage)
         assertEquals(listOf("canh-kho-qua"), ckq.items.map { it.id })
 
         // "nuoc dua" falls back to single-ingredient match and excludes summary "đưa cơm"
