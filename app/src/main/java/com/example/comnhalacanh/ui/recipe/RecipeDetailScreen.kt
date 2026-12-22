@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -450,7 +452,13 @@ private fun NutritionCard(
         AlertDialog(
             onDismissRequest = { showHelp = false },
             title = { Text(stringResource(R.string.nutrition_help_title)) },
-            text = { Text(helpBody) },
+            text = {
+                androidx.compose.foundation.text.BasicText(
+                    text = helpBody,
+                    modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
             confirmButton = { TextButton(onClick = { showHelp = false }) { Text(stringResource(R.string.nutrition_help_close)) } },
         )
     }

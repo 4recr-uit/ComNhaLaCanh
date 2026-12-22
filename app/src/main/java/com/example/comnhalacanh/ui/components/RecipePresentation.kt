@@ -28,7 +28,17 @@ fun fallbackArtworkRes(recipeId: String): Int = when (recipeId) {
     "canh-rau-ngot" -> R.drawable.dish_soup
     "rau-muong" -> R.drawable.dish_greens
     "dau-hu" -> R.drawable.dish_tofu
-    else -> R.drawable.ic_bowl
+    else -> when (categoryForFallback(recipeId)) {
+        "soup" -> R.drawable.dish_soup
+        "vegetable" -> R.drawable.dish_greens
+        else -> R.drawable.dish_tofu
+    }
+}
+
+private fun categoryForFallback(id: String): String = when {
+    id.contains("soup", ignoreCase = true) || id.contains("canh", ignoreCase = true) -> "soup"
+    id.contains("rau", ignoreCase = true) || id.contains("vegetable", ignoreCase = true) -> "vegetable"
+    else -> "main"
 }
 
 @StringRes

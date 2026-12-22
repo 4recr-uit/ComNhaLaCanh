@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "targets": [
+    "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt",
+    "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt",
+    "app/src/main/res/values/ai.xml"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt",
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick focus.clearFocus",
+      "line": 87,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick focus.clearFocus",
+      "line": 92,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onRetry",
+      "line": 191,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick focus.clearFocus",
+      "line": 198,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick focus.clearFocus",
+      "line": 205,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick if",
+      "line": 281,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick confirmReset",
+      "line": 290,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick submit",
+      "line": 316,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onReset",
+      "line": 332,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick confirmReset",
+      "line": 337,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClick",
+      "line": 346,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_chat",
+      "line": 85,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "close_ai",
+      "line": 87,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_new",
+      "line": 94,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_demo_badge",
+      "line": 102,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_messages",
+      "line": 107,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_preview_notice",
+      "line": 150,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_loading",
+      "line": 174,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_error_message",
+      "line": 187,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_retry",
+      "line": 192,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_explore_recipes",
+      "line": 199,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_back_to_recipe",
+      "line": 206,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_recipe_context",
+      "line": 273,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_input",
+      "line": 313,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_send",
+      "line": 318,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "ai_reset_confirm",
+      "line": 333,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/ai/AiChatScreen.kt"
+    },
+    {
+      "kind": "file",
+      "value": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt",
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onOpenAi",
+      "line": 47,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onSelect",
+      "line": 64,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "main_bottom_bar",
+      "line": 40,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "open_ai",
+      "line": 50,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt"
+    },
+    {
+      "kind": "testid",
+      "value": "tab_",
+      "line": 65,
+      "file": "app/src/main/java/com/example/comnhalacanh/ui/home/MainBottomBar.kt"
+    },
+    {
+      "kind": "file",
+      "value": "app/src/main/res/values/ai.xml",
+      "file": "app/src/main/res/values/ai.xml",
+      "line": 1
+    }
+  ]
+}

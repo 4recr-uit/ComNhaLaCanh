@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.comnhalacanh.R
 import com.example.comnhalacanh.data.mapper.UnitMapper
 import com.example.comnhalacanh.domain.model.IngredientCatalogItem
@@ -51,6 +52,8 @@ fun FridgeScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     BackHandler(onBack = onBack)
 
     val resolvedEditing = editingIngredient
@@ -97,6 +100,7 @@ fun FridgeScreen(
     Scaffold(
         modifier = Modifier.testTag("fridge_screen"),
         containerColor = BackgroundCream,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.fridge_title), style = MaterialTheme.typography.titleSmall) },
@@ -251,6 +255,8 @@ fun FridgeScreen(
                     val displayName = catalogItem?.name ?: pantry.displayName ?: pantry.ingredientId
                     val editDescription = stringResource(R.string.fridge_edit, displayName)
                     val deleteDescription = stringResource(R.string.fridge_remove_item, displayName)
+                    val removedMessage = stringResource(R.string.fridge_item_removed, displayName)
+                    val undoLabel = stringResource(R.string.notebook_undo)
                     val ingredientForEdit = catalogItem ?: IngredientCatalogItem(
                         id = pantry.ingredientId,
                         name = displayName,
@@ -276,7 +282,18 @@ fun FridgeScreen(
                                 modifier = Modifier.testTag("fridge_edit_${pantry.ingredientId}").semantics { contentDescription = editDescription },
                             ) { Text(stringResource(R.string.fridge_edit_short), color = TextCocoa) }
                             IconButton(
-                                onClick = { onItemsChange(items - pantry) },
+                                onClick = {
+                                    val previousItems = items
+                                    onItemsChange(items - pantry)
+                                    scope.launch {
+                                        val result = snackbar.showSnackbar(
+                                            message = removedMessage,
+                                            actionLabel = undoLabel,
+                                            withDismissAction = true,
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) onItemsChange(previousItems)
+                                    }
+                                },
                                 modifier = Modifier.testTag("fridge_delete_${pantry.ingredientId}"),
                             ) { Icon(painterResource(R.drawable.ic_close), deleteDescription, tint = TextSecondary) }
                         }

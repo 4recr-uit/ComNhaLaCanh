@@ -42,19 +42,24 @@ internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, on
         ) {
             MainTab.entries.forEachIndexed { index, item ->
                 if (index == 2) {
-                    Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.widthIn(min = 48.dp, max = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             onClick = onOpenAi,
                             shape = CircleShape, color = if (aiSelected) TextCocoa else BrandTerracotta, contentColor = BackgroundCream,
-                            shadowElevation = 5.dp, border = BorderStroke(2.dp, BrandHoney),
-                            modifier = Modifier.size(56.dp).testTag("open_ai").semantics { selected = aiSelected },
+                            shadowElevation = 1.dp,
+                            modifier = Modifier.size(48.dp).testTag("open_ai").semantics { selected = aiSelected },
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(painterResource(R.drawable.ic_sparkles), stringResource(R.string.ai_open), modifier = Modifier.size(28.dp))
+                                Icon(painterResource(R.drawable.ic_sparkles), stringResource(R.string.ai_open), modifier = Modifier.size(24.dp))
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.nav_ai), style = MaterialTheme.typography.labelSmall, color = BrandTerracotta, textAlign = TextAlign.Center)
+                        Text(
+                            stringResource(R.string.nav_ai),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BrandTerracotta,
+                            textAlign = TextAlign.Center,
+                        )
                         Spacer(Modifier.height(6.dp))
                     }
                 }
@@ -72,7 +77,14 @@ internal fun MainBottomBar(selectedTab: MainTab, onSelect: (MainTab) -> Unit, on
                         Icon(painterResource(item.icon), null, tint = if (selected) BrandTerracotta else TextSecondary, modifier = Modifier.size(23.dp))
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(stringResource(item.label), style = MaterialTheme.typography.labelSmall, color = if (selected) BrandTerracotta else TextSecondary, textAlign = TextAlign.Center)
+                    Text(
+                        stringResource(item.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) BrandTerracotta else TextSecondary,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
+                        maxLines = 1,
+                    )
                 }
             }
         }

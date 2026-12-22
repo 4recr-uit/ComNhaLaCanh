@@ -29,6 +29,7 @@
     <string name="fridge_quick_add">Thêm nhanh nguyên liệu</string>
     <string name="fridge_add_new">Thêm %1$s</string>
     <string name="fridge_remove_item">Xóa %1$s</string>
+    <string name="fridge_item_removed">Đã xóa %1$s khỏi tủ lạnh</string>
     <string name="fridge_increase_servings">Tăng khẩu phần</string>
     <string name="fridge_decrease_servings">Giảm khẩu phần</string>
     <string name="fridge_edit_short">Sửa</string>
