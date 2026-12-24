@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -521,12 +520,7 @@ fun MainScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item("greeting") {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(onClick = { tab = MainTab.Profile }, shape = CircleShape, color = SurfaceBeige, modifier = Modifier.size(40.dp)) {
-                                Icon(painterResource(R.drawable.ic_person), stringResource(R.string.nav_profile), modifier = Modifier.padding(10.dp), tint = BrandTerracotta)
-                            }
-                            Text(stringResource(R.string.home_question), style = MaterialTheme.typography.titleSmall, color = TextCocoa)
-                        }
+                        HomeGreetingHeader(displayName = user?.displayName, onProfile = { tab = MainTab.Profile })
                     }
                     item("hero") {
                         HomeHero(

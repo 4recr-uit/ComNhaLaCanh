@@ -34,8 +34,38 @@
     <string name="nav_notebook">Sổ tay</string>
     <string name="nav_profile">Cá nhân</string>
     <string name="guest_explore">Khám phá trước</string>
-    <string name="home_greeting">Chào bạn!</string>
-    <string name="home_question">Hôm nay nấu gì cho ngon?</string>
+    <string name="home_greeting_morning">Chào buổi sáng!</string>
+    <string name="home_greeting_morning_named">Chào buổi sáng, %1$s!</string>
+    <string name="home_greeting_noon">Chào buổi trưa!</string>
+    <string name="home_greeting_noon_named">Chào buổi trưa, %1$s!</string>
+    <string name="home_greeting_afternoon">Chào buổi chiều!</string>
+    <string name="home_greeting_afternoon_named">Chào buổi chiều, %1$s!</string>
+    <string name="home_greeting_evening">Chào buổi tối!</string>
+    <string name="home_greeting_evening_named">Chào buổi tối, %1$s!</string>
+    <string-array name="home_questions_morning">
+        <item>Hôm nay nấu gì cho ngon?</item>
+        <item>Bạn ngủ ngon không? Ăn sáng rồi hẵng làm nhé.</item>
+        <item>Sáng nay nhà mình ăn gì nhỉ?</item>
+        <item>Chúc bạn một ngày thật nhiều năng lượng!</item>
+    </string-array>
+    <string-array name="home_questions_noon">
+        <item>Trưa nay nhà mình ăn gì?</item>
+        <item>Bạn đã ăn trưa chưa?</item>
+        <item>Nghỉ tay một chút, ăn bữa trưa ngon nhé.</item>
+        <item>Một bát canh mát cho buổi trưa nhé?</item>
+    </string-array>
+    <string-array name="home_questions_afternoon">
+        <item>Chiều nay nấu gì cho cả nhà?</item>
+        <item>Hôm nay của bạn thế nào rồi?</item>
+        <item>Tủ lạnh còn gì, mình cùng xem nhé.</item>
+        <item>Sắp đến giờ cơm rồi, bạn thèm món gì?</item>
+    </string-array>
+    <string-array name="home_questions_evening">
+        <item>Tối nay nhà mình ăn gì?</item>
+        <item>Bạn ăn tối chưa? Đừng để bụng đói nhé.</item>
+        <item>Hôm nay bạn vất vả rồi, ăn gì ấm bụng nhé.</item>
+        <item>Mai nấu món gì, mình nghĩ trước nhé?</item>
+    </string-array>
     <string name="home_hero_action">Tìm món hôm nay</string>
     <string name="home_taste_title">Khẩu vị của bạn</string>
     <string name="home_taste_empty">Bữa cơm ngon bắt đầu từ vị bạn thích.</string>
