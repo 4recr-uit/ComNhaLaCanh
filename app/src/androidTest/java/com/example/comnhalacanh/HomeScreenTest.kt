@@ -18,7 +18,7 @@ class HomeScreenTest {
         compose.setContent { ComNhaLaCanhTheme { AppRoot(container = FakeTestContainer()) } }
         compose.onNodeWithText("Khám phá trước").performScrollTo().performClick()
         compose.onNodeWithTag("tab_Home").assertIsSelected()
-        compose.onNodeWithText("Chào bạn!").assertIsDisplayed()
+        compose.onNodeWithTag("home_greeting").assertIsDisplayed()
     }
 
     @Test fun saveIsSharedAcrossHomeAndNotebook() {
